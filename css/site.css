@@ -1720,10 +1720,7 @@ html.booting #nav,html.booting #rail{opacity:0;pointer-events:none}
 .rk-d{fill:none;stroke:#101010;stroke-opacity:.11;stroke-width:.75px;vector-effect:non-scaling-stroke}
 .rk-g{fill:none;stroke:#101010;stroke-opacity:.5;stroke-width:.5px;vector-effect:non-scaling-stroke}   /* the grid fin's blades */
 #rail .rk-d,#rail .rk-xd,#rail .rk-g,#rail .rk-gl{display:none}
-/* the flame flickers while the courier and the first screen's rocket fly (the rail's burns only while it is pulled) */
-@keyframes rkFlick{0%{transform:scale(1,1)}35%{transform:scale(.95,1.06)}70%{transform:scale(1.03,.95)}100%{transform:scale(.98,1.03)}}
-#courier .rk-xf,.hero-rk .rk-xf{animation:rkFlick .16s linear infinite alternate}
-@media (prefers-reduced-motion:reduce){#courier .rk-xf,.hero-rk .rk-xf{animation:none}}
+/* (the flames flicker in the frames they are drawn in: courier.js and sysmap.js lengthen them a touch each frame they move, so a still page paints nothing) */
 .rk-x{opacity:0;transform-box:fill-box;transform-origin:50% 0;transition:opacity .5s}
 .rk-xf{transform-box:fill-box;transform-origin:50% 0}
 /* the courier's layer: over the page's content, under the bar, the rail, the dialogs and the pointer; nothing in it

@@ -471,7 +471,7 @@ export function createPad({ renderer, small, dpr, spec }) {
       x.drawImage(img, (c.width - w2) / 2, (c.height - s2) / 2, w2, s2); const d = x.getImageData(0, 0, c.width, c.height), q = d.data;
       for (let i = 0; i < q.length; i += 4) { const mx = Math.max(q[i], q[i + 1], q[i + 2]), mn = Math.min(q[i], q[i + 1], q[i + 2]); if (mx > 150 && mx - mn < 40) { q[i] = 16; q[i + 1] = 16; q[i + 2] = 16; } }
       x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; markMat.map = t; markMat.needsUpdate = true; mark.visible = true; };
-    img.src = 'assets/brand/group-logo-white.png'; }
+    (window.requestIdleCallback || (f => setTimeout(f, 3000)))(() => { img.src = 'assets/brand/group-logo-white.png'; }, { timeout: 6000 }); }   // fetched once the page is idle, not with what the opening needs
 
   /* the flames: one volume for the core's three engines (they run together a little way down) and one for each booster's */
   const steps = small ? 6 : spec && spec.lite ? 8 : 11;
@@ -488,11 +488,11 @@ export function createPad({ renderer, small, dpr, spec }) {
   const smokeMat = new THREE.ShaderMaterial({ uniforms: { map: { value: puff }, px: { value: 800 } }, vertexShader: SMOKE_VS, fragmentShader: SMOKE_FS, transparent: true, depthWrite: false, fog: false });
   const smoke = new THREE.Points(sGeo, smokeMat); smoke.frustumCulled = false; smoke.renderOrder = 7; scene.add(smoke); let cursor = 0;
   /* sparks: embers thrown down out of the engines while they burn near the ground; they skip off the pad and scatter */
-  const NK = small ? 130 : 340, kp = new Float32Array(NK * 3), kv = new Float32Array(NK * 3), kl = new Float32Array(NK), km = new Float32Array(NK).fill(1), kA = new Float32Array(NK); let kc = 0;
+  const NK = small ? 130 : 340, kp = new Float32Array(NK * 3), kv = new Float32Array(NK * 3), kl = new Float32Array(NK), km = new Float32Array(NK).fill(1), kA = new Float32Array(NK); let kc = 0, kAny = false;
   const kGeo = new THREE.BufferGeometry(); kGeo.setAttribute('position', new THREE.BufferAttribute(kp, 3)); kGeo.setAttribute('aA', new THREE.BufferAttribute(kA, 1));
   const sparkMat = new THREE.ShaderMaterial({ uniforms: { px: { value: 800 } }, vertexShader: SPARK_VS, fragmentShader: SPARK_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
   const sparks = new THREE.Points(kGeo, sparkMat); sparks.frustumCulled = false; sparks.renderOrder = 9; scene.add(sparks);
-  function spark(y, rate, dt) { let n = Math.floor(rate * dt + rnd()); while (n-- > 0) { const j = kc * 3, side = rnd(), e = ENG[Math.floor(rnd() * 3) % 3];
+  function spark(y, rate, dt) { let n = Math.floor(rate * dt + rnd()); if (n > 0) kAny = true; while (n-- > 0) { const j = kc * 3, side = rnd(), e = ENG[Math.floor(rnd() * 3) % 3];
     kp[j] = side < 0.5 ? e[0] + (rnd() - 0.5) * 0.6 : (side < 0.75 ? -BX : BX) + (rnd() - 0.5) * 0.5; kp[j + 1] = y - rnd() * 2; kp[j + 2] = side < 0.5 ? e[1] + (rnd() - 0.5) * 0.6 : (rnd() - 0.5) * 0.5;
     if (y < 6) { const an = rnd() * Math.PI * 2, o = 16 + rnd() * 22; kp[j + 1] = 2.5 + rnd() * 0.6; kv[j] = Math.cos(an) * o; kv[j + 1] = 3 + rnd() * 9; kv[j + 2] = Math.sin(an) * o; }   // low: the exhaust hits the deck and throws them out across it
     else { kv[j] = (rnd() - 0.5) * 12; kv[j + 1] = -26 - rnd() * 24; kv[j + 2] = (rnd() - 0.5) * 12; }                                                                   // higher: down out of the engines
@@ -600,10 +600,10 @@ export function createPad({ renderer, small, dpr, spec }) {
       const down = a >= DOWN;   /* the touch: a ring of dust and steam rolls out across the apron */
       if (down && !wasDown && !first) for (let i = 0; i < (small ? 34 : 70); i++) { const an = rnd() * Math.PI * 2, o = 12 + rnd() * 26; emit(Math.cos(an) * 2.5, 0.8 + rnd() * 1.4, Math.sin(an) * 2.5, Math.cos(an) * o, 0.3 + rnd() * 2.4, Math.sin(an) * o, 3 + rnd() * 3.4, 4 + rnd() * 3, 22 + rnd() * 26, 0.22 + rnd() * 0.2); }
       wasDown = down;
-      if (a >= 1) { const VT = small ? 0.09 : 0.045; vent += dt; while (vent > VT) { vent -= VT; const w = rnd();   /* the tanks vent while it stands: cold vapour off the interstage, the boosters' tops and the lower tank, falling as cold air does */
-        if (w < 0.3) emit(-0.9 + rnd() * 0.3, 33.1 + rnd() * 0.4, 1.75, -1.2 - rnd() * 1.4, -0.4 - rnd() * 0.8, 1.2 + rnd(), 3 + rnd() * 1.6, 0.9, 6 + rnd() * 4, 0.16);
-        else if (w < 0.62) { const sx = rnd() < 0.5 ? -1 : 1; emit(sx * (BX + 0.8), 22 + rnd() * 1.2, 0.6, sx * (1 + rnd() * 1.2), -0.6 - rnd() * 0.9, 0.5 + rnd() * 0.6, 2.8 + rnd() * 1.4, 0.8, 5 + rnd() * 3, 0.14); }
-        else emit(-1.5 + rnd() * 0.3, 9 + rnd() * 12, 1.3, -1.3 - rnd() * 1.4, -1 - rnd() * 1.2, 0.5 + rnd(), 2.6 + rnd() * 1.5, 0.8, 5 + rnd() * 3.5, 0.12); } }
+      if (a >= 1) { const VT = small ? 0.18 : 0.045, VS = small ? 0.65 : 1; vent += dt; while (vent > VT) { vent -= VT; const w = rnd();   /* (half as many and smaller on a phone: they are large and soft, and each one is drawn over the others) */   /* the tanks vent while it stands: cold vapour off the interstage, the boosters' tops and the lower tank, falling as cold air does */
+        if (w < 0.3) emit(-0.9 + rnd() * 0.3, 33.1 + rnd() * 0.4, 1.75, -1.2 - rnd() * 1.4, -0.4 - rnd() * 0.8, 1.2 + rnd(), 3 + rnd() * 1.6, 0.9, (6 + rnd() * 4) * VS, 0.16);
+        else if (w < 0.62) { const sx = rnd() < 0.5 ? -1 : 1; emit(sx * (BX + 0.8), 22 + rnd() * 1.2, 0.6, sx * (1 + rnd() * 1.2), -0.6 - rnd() * 0.9, 0.5 + rnd() * 0.6, 2.8 + rnd() * 1.4, 0.8, (5 + rnd() * 3) * VS, 0.14); }
+        else emit(-1.5 + rnd() * 0.3, 9 + rnd() * 12, 1.3, -1.3 - rnd() * 1.4, -1 - rnd() * 1.2, 0.5 + rnd(), 2.6 + rnd() * 1.5, 0.8, (5 + rnd() * 3.5) * VS, 0.12); } }
     }
     first = false;
     rocket.position.y = 2.2 + ry + hgt; rocket.rotation.z = lean; rocket.visible = T >= 0 || a > 0;
@@ -625,11 +625,11 @@ export function createPad({ renderer, small, dpr, spec }) {
     sGeo.attributes.position.needsUpdate = sGeo.attributes.aSize.needsUpdate = sGeo.attributes.aAlpha.needsUpdate = sGeo.attributes.aHeat.needsUpdate = true;
     /* sparks: fall, skip off the pad losing most of their speed, scatter, cool */
     let liveK = false;
-    for (let i = 0; i < NK; i++) { if (kl[i] <= 0) { kA[i] = 0; continue; } liveK = true; kl[i] -= dt; const j = i * 3;
+    if (kAny) for (let i = 0; i < NK; i++) { if (kl[i] <= 0) { kA[i] = 0; continue; } liveK = true; kl[i] -= dt; const j = i * 3;
       kv[j + 1] -= 24 * dt; kp[j] += kv[j] * dt; kp[j + 1] += kv[j + 1] * dt; kp[j + 2] += kv[j + 2] * dt;
       if (kp[j + 1] < 0.3 && kv[j + 1] < 0) { kp[j + 1] = 0.3; kv[j + 1] *= -0.28; kv[j] = kv[j] * 0.7 + (rnd() - 0.5) * 22; kv[j + 2] = kv[j + 2] * 0.7 + (rnd() - 0.5) * 22; }
       kA[i] = Math.max(0, kl[i] / km[i]); }
-    sparks.visible = liveK; if (liveK) kGeo.attributes.position.needsUpdate = kGeo.attributes.aA.needsUpdate = true;
+    if (kAny) { sparks.visible = liveK; kAny = liveK; if (liveK) kGeo.attributes.position.needsUpdate = kGeo.attributes.aA.needsUpdate = true; } else sparks.visible = false;   // (nothing to move, send or draw while none are alive)
     /* the ground mist drifts, and takes the colour of the exhaust as the rocket nears it */
     const lit = T >= 0 ? 0 : thrust * clamp(1 - hgt / 110);
     mist.forEach(m => { m.position.x += m.userData.v * dt; if (m.position.x > 190) m.position.x = -190; const nr = lit * clamp(1 - Math.hypot(m.position.x, m.position.z - 20) / 170); m.material.opacity = m.userData.o * (1 + nr * 3.2); m.material.color.copy(mistCold).lerp(mistWarm, nr); });

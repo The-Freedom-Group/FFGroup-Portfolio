@@ -82,7 +82,10 @@ float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx 
 /* value noise that wraps every P cells across, so it can be laid round a circle without a seam; and four octaves of it */
 float pn(vec2 p, float P){ vec2 i = floor(p), r = fract(p), u = r * r * (3.0 - 2.0 * r); float x0 = mod(i.x, P), x1 = mod(i.x + 1.0, P);
   return mix(mix(hash(vec2(x0, i.y)), hash(vec2(x1, i.y)), u.x), mix(hash(vec2(x0, i.y + 1.0)), hash(vec2(x1, i.y + 1.0)), u.x), u.y); }
-float pfbm(vec2 p, float P){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * pn(p, P); p = p * 2.0 + vec2(0.0, 7.31); P *= 2.0; a *= 0.5; } return s; }
+#ifndef OCT
+#define OCT 3
+#endif
+float pfbm(vec2 p, float P){ float s = 0.0, a = 0.5; for (int i = 0; i < OCT; i++) { s += a * pn(p, P); p = p * 2.0 + vec2(0.0, 7.31); P *= 2.0; a *= 0.5; } return s * 0.9375 / (1.0 - 2.0 * a); }   // OCT octaves (fewer on a phone), scaled to the range four would give
 void main(){
   vec2 c = vUv - 0.5; vec2 cq = c * vec2(aspect, 1.0); float r2 = dot(cq, cq);
   vec2 uv = vUv + c * warp * r2 * 0.6;                                  // a little barrel warp in the rush of a jump
@@ -100,6 +103,7 @@ void main(){
     float E = max(lensE, 0.05), Rr = max(lensR, 1e-4);
     vec2 q = vec2(dot(d, ax), dot(d, ay) / E) / Rr; float f = length(q) + 1e-5;
     float ds = length(d) / Rr + 1e-5; vec2 dn = d / (ds * Rr);
+    vec2 pq = fwidth(q);                                                             // a pixel in the ring's plane: taken here, where every pixel runs it
     float rh = 0.4 * E * lensH, rE = rh * 1.6;                                        // the shadow's radius, and the bending's
     /* the sky: lensed and dragged round, fading out well beyond the ring */
     float reach = 1.0 - smoothstep(1.3, 3.2, ds);
@@ -115,12 +119,12 @@ void main(){
        inward, so every line flows in toward the hole and nothing winds itself up into a smear): three broad arms, fine
        streamlines along them, a slow grain carried with them. Deep magenta in the gaps, the brand pink on the arms, a paler
        pink where they crowd in near the hole; never white. It thins out toward the ring and pours away into the dark */
-    float th = atan(q.y, q.x), lr = log(f);
     float prof = smoothstep(rh * 0.96, rh * 1.32 + 0.03, ds) * smoothstep(0.0, 0.1, f) * (1.0 - smoothstep(0.6, 1.0, f));
     if (prof > 0.001) {
       const float K = 2.3;                                                             // how tightly the arms wind
+      float th = atan(q.y, q.x), lr = log(f);
       float s = th + K * lr + lensT * 0.85;                                            // the spiral's own angle
-      vec2 pq = fwidth(q); float pxq = max(pq.x, pq.y) + 1e-6, grad = sqrt(1.0 + K * K) / f;   // a pixel in the ring's plane, and how fast s changes there
+      float pxq = max(pq.x, pq.y) + 1e-6, grad = sqrt(1.0 + K * K) / f;                // how fast s changes per pixel here
       float n = pfbm(vec2(s * 1.27324, lr * 2.4 + lensT * 0.3), 8.0);                  // the grain: wraps once round, drifts in
       float arms = 0.5 + 0.5 * cos(3.0 * s + n * 2.4); arms = arms * arms * (3.0 - 2.0 * arms);
       arms = mix(0.5, arms, smoothstep(2.0, 6.0, 6.2832 / (3.0 * grad * pxq)));
@@ -140,10 +144,13 @@ void main(){
     /* the light is bent, the things are not: a world (or the ring) drawn here is shown whole where it is, and goes dark only
        as it crosses the shadow's edge, so the globe and the three bodies are seen falling in complete and being swallowed.
        Where the bent light would have come from a world, the light there is left unbent (so no smeared copy trails round) */
-    if (solidZ > 0.0) {
-      vec2 px = 3.0 / vec2(textureSize0.x, textureSize0.y);
-      float keep = solidAt(uv0, px);
-      float ghost = (1.0 - keep) * max(solidAt(uv, px * 0.7), solidAt(uv, px * 2.4));
+    /* (asked only where it can change anything: where the light was moved by half a pixel or more, or inside the ring,
+       where the dimming differs; and the ghost test only where it was moved further) */
+    float moved = length((uv - uv0) * textureSize0);
+    if (solidZ > 0.0 && (moved > 0.5 || f < 1.0)) {
+      vec2 px = 3.0 / textureSize0;
+      float keep = moved > 0.5 ? solidAt(uv0, px) : 1.0 - smoothstep(solidZ * 0.97, solidZ, linZ(uv0));   // (where nothing is bent it only sets the dimming: one read does)
+      float ghost = moved > 0.75 && keep < 0.999 ? (1.0 - keep) * solidAt(uv, px * 1.8) : 0.0;
       uv = mix(uv, uv0, max(keep, ghost));
       hole = mix(hole, dimOut, keep);
     }
@@ -187,7 +194,7 @@ export function createPost(renderer, { phone, bloom = true, dof = true, samples 
   const fin = quadPass(FINAL_FS, { src: { value: scene.texture }, bloom: { value: null }, dof: { value: null }, useDof: { value: 0 }, useBloom: { value: bloom ? 1 : 0 }, bloomK: { value: 0.2 },
     exposure: { value: 1.0 }, time: { value: 0 }, grain: { value: 0.018 }, vignette: { value: 0.55 }, fringe: { value: 0.0016 }, aspect: { value: 1 }, lift: { value: 0.006 }, warp: { value: 0 },
     lensC: { value: new THREE.Vector2(0.5, 0.5) }, lensR: { value: 0.1 }, lensK: { value: 0 }, lensE: { value: 1 }, lensA: { value: 0 }, lensH: { value: 0 }, lensT: { value: 0 },
-    depthT: { value: depthTex }, zNear: { value: 0.5 }, zFar: { value: 22000 }, solidZ: { value: 0 }, textureSize0: { value: new THREE.Vector2(1, 1) } });
+    depthT: { value: depthTex }, zNear: { value: 0.5 }, zFar: { value: 22000 }, solidZ: { value: 0 }, textureSize0: { value: new THREE.Vector2(1, 1) } }, { OCT: phone ? 2 : 3 });   // the whirlpool's grain: two octaves on a phone
   let cocRT = null, blurRT = null; let dofOn = !!dof, stale = false;
   const st = { focus: 100, aperture: 0, warp: 0, fringeBoost: 0, lens: { u: 0.5, v: 0.5, r: 0.1, k: 0, e: 1, a: 0, z: 0, h: 0, t: 0 } };   // lens: the ring's middle (0-1 across, 0-1 up), its long half axis (in screen heights), strength, short/long, lean, and how far off the solid things end (nearer is a world, not sky); for one frame
 

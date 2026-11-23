@@ -10,6 +10,7 @@
    says where things ended up. Each company's world stands in the place the page's layout gives it (.slot). */
 import { $, $$, el, svg, clamp, span, smooth, STILL } from './kit.js';
 import { rocketArt, ART } from './courier.js';
+import { motionMQ } from './util.js';
 
 const ease5 = t => t * t * t * (t * (t * 6 - 15) + 10);
 const NOVA = 0.7, HOLD = 0.95, DIVE_LEAD = 0.675;                    // in screens: the nova, the finished map held, how long before the scene ends the dive starts
@@ -80,7 +81,8 @@ export function initSystem({ byId, onStep }) {
     const tr = `translate3d(${q0.x.toFixed(1)}px,${q0.y.toFixed(1)}px,0) rotate(${(ang * 180 / Math.PI + 90).toFixed(2)}deg) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
     if (tr !== HR.tr) { HR.tr = tr; hrk.style.transform = tr; }
     const op = Math.round(clamp(1 - span(pe, 0.7, 0.93)) * 50) / 50; if (op !== HR.op) { HR.op = op; hrk.style.opacity = op; hrk.style.visibility = op < 0.02 ? 'hidden' : ''; }
-    const f = Math.round((STILL ? 0.55 : 0.72 + 0.8 * pe) * 25) / 25; if (f !== HR.f) { HR.f = f; hflame.style.setProperty('--f', f); }
+    const fk = STILL || motionMQ.matches ? 1 : 1 + 0.05 * Math.sin(t * 41) + 0.03 * Math.sin(t * 67 + 1);   // the flame flickers (in the frame it is already drawn in, not by an animation of its own)
+    const f = Math.round((STILL ? 0.55 : (0.72 + 0.8 * pe) * fk) * 25) / 25; if (f !== HR.f) { HR.f = f; hflame.style.setProperty('--f', f); }
     /* behind the globe: its disc is cut out of the rocket, in the rocket's own frame */
     const gx = GLOBE.x * mw - q0.x, gy = GLOBE.y * mw - q0.y, gr = GLOBE.r * mw * (1 - fall); let clip = '';
     if (Math.hypot(gx, gy) < gr + mw * 0.09) { const a = -(ang + Math.PI / 2), c = Math.cos(a), n = Math.sin(a), cx = (gx * c - gy * n) / sx, cy = (gx * n + gy * c) / sy, rx = gr / sx, ry = gr / sy;
