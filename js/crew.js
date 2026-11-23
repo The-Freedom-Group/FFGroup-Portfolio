@@ -8,7 +8,8 @@ import { $, $$, el, svg, clamp, counters, onSeen, STILL } from './kit.js';
 /* portraits in assets/people: file, how far down the picture the face sits (%), and how far to close in for a round one */
 const FACES = {
   'Tom Letcher': ['tom', 43], 'Jojo Williams': ['jojo', 42], 'Dylan Griffiths': ['dylan', 40], 'Harrison Duckworth': ['harrison', 38],
-  'Billy Kelly': ['billy', 36, 1.5], 'Elliot Saxon': ['elliot', 40], 'Josh Okolanji': ['josh', 33], 'Bill Nebo': ['bill', 36], 'Gabriel Mroczek': ['gabriel', 40]
+  'Billy Kelly': ['billy', 36, 1.5], 'Elliot Saxon': ['elliot', 40], 'Josh Okolanji': ['josh', 33], 'Bill Nebo': ['bill', 36], 'Gabriel Mroczek': ['gabriel', 40],
+  'Callum': ['callum', 41, 1.45], 'Peter': ['peter', 39, 1.45]
 };
 /* a partner's own logo, shown in place of initials: file in assets/people and the ground it was drawn for */
 const LOGOS = { 'Ecommerce Intelligence': ['ecommerce-intelligence.webp', 'light'], 'Pivotal Design Agency': ['pivotal.png', 'dark'] };

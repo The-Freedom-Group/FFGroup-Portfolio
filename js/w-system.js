@@ -105,19 +105,20 @@ void main(){
   vec2 d = (c1.xy / c1.w - c0.xy / c0.w) * res; float l = length(d); d = l > 1e-6 ? d / l : vec2(1.0, 0.0);
   c0.xy += vec2(-d.y, d.x) * side * halfW * 2.0 / res * c0.w;
   gl_Position = c0; vU = u; vS = side; }`;
-const RING_FS = `uniform vec3 colour; uniform float k; uniform float draw; uniform float dots; uniform float fill; uniform float time; uniform float flow; uniform float halfW; uniform float coreW; uniform float glowK; uniform vec4 keep; uniform float feather;
+const RING_FS = `uniform vec3 colour; uniform float k; uniform float draw; uniform float from; uniform float dots; uniform float fill; uniform float time; uniform float flow; uniform float halfW; uniform float coreW; uniform float glowK; uniform vec4 keep; uniform float feather; uniform float keepK;
 varying float vU; varying float vS;
 void main(){
   float uf = 1.0 - abs(2.0 * vU - 1.0);                              // 0 behind Enterprise, 1 at the front
-  float vis = draw >= 0.9995 ? 1.0 : 1.0 - smoothstep(draw - 0.01, draw, uf);
+  float du = abs(vU - from); du = 2.0 * min(du, 1.0 - du);            // how far round from its own world: 0 at the world, 1 on the far side
+  float vis = draw >= 0.9995 ? 1.0 : 1.0 - smoothstep(draw - 0.01, draw, du);   // the ring grows out of its world both ways round
   vis *= 0.14 + 0.86 * smoothstep(0.0, 0.5, uf);                     // the far half thins away toward the globe, as a ring seen at a tilt does
-  vec2 fc = gl_FragCoord.xy; vis *= smoothstep(0.0, feather, max(max(keep.x - fc.x, fc.x - keep.z), max(keep.y - fc.y, fc.y - keep.w)));   // and it stays out of the heading's words
+  vec2 fc = gl_FragCoord.xy; vis *= mix(1.0, smoothstep(0.0, feather, max(max(keep.x - fc.x, fc.x - keep.z), max(keep.y - fc.y, fc.y - keep.w))), keepK);   // and it stays out of the heading's words, only while the words are there
   float d = abs(vS) * halfW;
   float core = 1.0 - smoothstep(coreW * 0.55, coreW * 1.3, d);
   float ph = fract(vU * dots + time * flow);
   float dotK = smoothstep(0.0, 0.1, ph) * (1.0 - smoothstep(fill - 0.1, fill, ph));
   float glow = exp(-d * d / (halfW * halfW * 0.13));
-  float head = draw > 0.002 && draw < 0.9995 ? exp(-pow((draw - uf) * 42.0, 2.0)) * step(uf, draw + 0.003) : 0.0;
+  float head = draw > 0.002 && draw < 0.9995 ? exp(-pow((draw - du) * 42.0, 2.0)) * step(du, draw + 0.003) * (1.0 - smoothstep(0.82, 1.0, draw)) : 0.0;
   float a = (core * dotK + glow * glowK) * vis + head * (core * 2.6 + glow * 1.7);
   a *= k; if (a < 0.003) discard;
   gl_FragColor = vec4(colour, a); }`;
@@ -127,11 +128,11 @@ function makeRings(n) {
   for (let i = 0; i <= SEG; i++) { u[i * 2] = u[i * 2 + 1] = i / SEG; side[i * 2] = -1; side[i * 2 + 1] = 1; }
   for (let i = 0; i < SEG; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((SEG + 1) * 6), 3)); geo.setAttribute('u', new THREE.BufferAttribute(u, 1)); geo.setAttribute('side', new THREE.BufferAttribute(side, 1)); geo.setIndex(idx);
-  const res = new THREE.Vector2(1, 1), keep = new THREE.Vector4(-9, -9, -9, -9), feather = { value: 20 };
+  const res = new THREE.Vector2(1, 1), keep = new THREE.Vector4(-9, -9, -9, -9), feather = { value: 20 }, keepK = { value: 0 };
   return Array.from({ length: n }, (_, i) => {
     const future = i >= 3;
-    const m = new THREE.ShaderMaterial({ uniforms: { centre: { value: new THREE.Vector3() }, R: { value: 100 }, res: { value: res }, keep: { value: keep }, feather, halfW: { value: 9 }, coreW: { value: 1.1 }, glowK: { value: 0.3 },
-      colour: { value: new THREE.Color(future ? '#e9e6f2' : '#ff4fa3') }, k: { value: 0 }, draw: { value: 0 }, dots: { value: 200 }, fill: { value: future ? 0.42 : 0.62 }, time: { value: 0 }, flow: { value: (i % 2 ? -1 : 1) * 0.012 } },
+    const m = new THREE.ShaderMaterial({ uniforms: { centre: { value: new THREE.Vector3() }, R: { value: 100 }, res: { value: res }, keep: { value: keep }, feather, keepK, halfW: { value: 9 }, coreW: { value: 1.1 }, glowK: { value: 0.3 },
+      colour: { value: new THREE.Color(future ? '#e9e6f2' : '#ff4fa3') }, k: { value: 0 }, draw: { value: 0 }, from: { value: 0.5 }, dots: { value: 200 }, fill: { value: future ? 0.42 : 0.62 }, time: { value: 0 }, flow: { value: (i % 2 ? -1 : 1) * 0.012 } },
       vertexShader: RING_VS, fragmentShader: RING_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     const mesh = new THREE.Mesh(geo, m); mesh.frustumCulled = false; mesh.renderOrder = 3; mesh.visible = false; return mesh;
   });
@@ -264,6 +265,6 @@ export function createSystem({ scene, renderer }) {
     /* once a frame: the drawing buffer's size, for the lines that are sized in pixels */
     /* keep: a part of the screen the rings stay out of (px, y down), or null */
     frame(time, keep, H) { renderer.getDrawingBufferSize(size); const pr = renderer.getPixelRatio(), u0 = rings[0].material.uniforms; u0.res.value.copy(size); nova.material.uniforms.res.value.copy(size); nova.material.uniforms.pr.value = pr;
-      if (keep) u0.keep.value.set(keep.x0 * pr, (H - keep.y1) * pr, keep.x1 * pr, (H - keep.y0) * pr); else u0.keep.value.set(-9, -9, -9, -9); u0.feather.value = 22 * pr;
+      if (keep) u0.keep.value.set(keep.x0 * pr, (H - keep.y1) * pr, keep.x1 * pr, (H - keep.y0) * pr); else u0.keep.value.set(-9, -9, -9, -9); u0.feather.value = 22 * pr; u0.keepK.value = keep ? (keep.k === undefined ? 1 : keep.k) : 0;
       rings.forEach((r, i) => { const u = r.material.uniforms; u.time.value = time; u.halfW.value = (i < 3 ? 8 : 7) * pr; u.coreW.value = (i === 0 ? 1.15 : 0.95) * pr; }); lanes.mesh.material.uniforms.halfW.value = 8 * pr; lanes.mesh.material.uniforms.coreW.value = 1.25 * pr; streak.mesh.material.uniforms.halfW.value = 7 * pr; streak.mesh.material.uniforms.coreW.value = 1.3 * pr; return pr; } };
 }

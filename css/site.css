@@ -272,9 +272,11 @@ html.no-gl .mark-flat{display:block}
 .hero-cta{margin-top:1.2em}
 .hero-cta span{display:inline-flex;align-items:center;gap:.9em;font:500 10px/1 var(--mono);letter-spacing:.22em;text-transform:uppercase;padding:12px 19px;border-radius:999px;border:1px solid var(--pink);color:var(--fg)}
 .hero-cta span::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--pink);animation:pulse 2s ease-in-out infinite}
-.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-top:clamp(18px,3.4vh,32px);border-top:1px solid var(--line)}
+.kpis{--kg:0px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 var(--kg);margin-top:clamp(18px,3.4vh,32px)}
 /* open figures, as the 14 Nov first screen had them: a big number in its colour and its words, no boxes; a hairline between */
-.kpis li{padding:clamp(12px,2vh,18px) clamp(12px,1.4vw,22px) 4px;display:grid;align-content:start;will-change:transform,opacity}
+.kpis li{padding:clamp(12px,2vh,18px) clamp(12px,1.4vw,22px) 4px;display:grid;align-content:start;will-change:transform,opacity;position:relative;border-top:1px solid var(--line)}
+/* the line over the figures is carried by the figures themselves (a piece each, the gap bridged), so it falls into the hole with them */
+.kpis li:not(:last-child)::before{content:"";position:absolute;top:-1px;left:100%;width:var(--kg);height:1px;background:var(--line)}
 .kpis li:first-child{padding-left:0}
 .kpis li + li{border-left:1px solid var(--line)}
 .kpis b{font:400 clamp(1.35rem,1.95vw,2.1rem)/1 var(--disp);letter-spacing:.012em;color:var(--c);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -1563,7 +1565,7 @@ html.no-lift.modal-up #cursor{visibility:hidden}
   .hero-sub{font-size:.92rem;line-height:1.5;margin-top:.8em;max-width:none}
   .hero-cta{margin-top:1em}
   .hero-cta span{padding:11px 16px;font-size:10px}
-  .kpis{gap:6px;margin-top:14px}
+  .kpis{--kg:6px;margin-top:14px}
   .kpis li{padding:10px 9px 4px}
   .kpis b{font-size:clamp(1.05rem,5vw,1.6rem)}
   .kpis span{font-size:.66rem;margin-top:5px}
@@ -1716,7 +1718,12 @@ html.booting #nav,html.booting #rail{opacity:0;pointer-events:none}
 .rk-c{stroke:rgba(244,241,235,.3);stroke-width:1px;vector-effect:non-scaling-stroke;paint-order:stroke}
 .rk-k{fill:none;stroke:#101010;stroke-opacity:.62;stroke-width:2px;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .rk-d{fill:none;stroke:#101010;stroke-opacity:.11;stroke-width:.75px;vector-effect:non-scaling-stroke}
-#rail .rk-d,#rail .rk-xd{display:none}
+.rk-g{fill:none;stroke:#101010;stroke-opacity:.5;stroke-width:.5px;vector-effect:non-scaling-stroke}   /* the grid fin's blades */
+#rail .rk-d,#rail .rk-xd,#rail .rk-g,#rail .rk-gl{display:none}
+/* the flame flickers while the courier and the first screen's rocket fly (the rail's burns only while it is pulled) */
+@keyframes rkFlick{0%{transform:scale(1,1)}35%{transform:scale(.95,1.06)}70%{transform:scale(1.03,.95)}100%{transform:scale(.98,1.03)}}
+#courier .rk-xf,.hero-rk .rk-xf{animation:rkFlick .16s linear infinite alternate}
+@media (prefers-reduced-motion:reduce){#courier .rk-xf,.hero-rk .rk-xf{animation:none}}
 .rk-x{opacity:0;transform-box:fill-box;transform-origin:50% 0;transition:opacity .5s}
 .rk-xf{transform-box:fill-box;transform-origin:50% 0}
 /* the courier's layer: over the page's content, under the bar, the rail, the dialogs and the pointer; nothing in it

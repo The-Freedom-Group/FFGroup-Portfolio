@@ -67,7 +67,7 @@ void main(){
 /* the final grade, straight to the screen */
 const FINAL_FS = `varying vec2 vUv; uniform sampler2D src; uniform sampler2D bloom; uniform sampler2D dof; uniform float useDof; uniform float useBloom;
 uniform vec2 textureSize0; uniform float bloomK; uniform float exposure; uniform float time; uniform float grain; uniform float vignette; uniform float fringe; uniform float aspect; uniform float lift; uniform float warp;
-uniform vec2 lensC; uniform float lensR; uniform float lensK; uniform float lensE; uniform float lensA;
+uniform vec2 lensC; uniform float lensR; uniform float lensK; uniform float lensE; uniform float lensA; uniform float lensH; uniform float lensT;
 uniform sampler2D depthT; uniform float zNear; uniform float zFar; uniform float solidZ;
 // the same filmic curve three.js uses (ACES fitted, with its input and output matrices), so the calibration matches
 vec3 rrt(vec3 v){ vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
@@ -79,40 +79,83 @@ float linZ(vec2 p){ float d = texture2D(depthT, p).x; return zNear * zFar / (zFa
 /* how much of a solid thing (a world, the ring) is drawn at p: nearer than solidZ, with a few pixels' margin so its air comes too */
 float solidAt(vec2 p, vec2 px){ float z = min(min(linZ(p), linZ(p + vec2(px.x, 0.0))), min(min(linZ(p - vec2(px.x, 0.0)), linZ(p + vec2(0.0, px.y))), linZ(p - vec2(0.0, px.y)))); return 1.0 - smoothstep(solidZ * 0.97, solidZ, z); }
 float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+/* value noise that wraps every P cells across, so it can be laid round a circle without a seam; and four octaves of it */
+float pn(vec2 p, float P){ vec2 i = floor(p), r = fract(p), u = r * r * (3.0 - 2.0 * r); float x0 = mod(i.x, P), x1 = mod(i.x + 1.0, P);
+  return mix(mix(hash(vec2(x0, i.y)), hash(vec2(x1, i.y)), u.x), mix(hash(vec2(x0, i.y + 1.0)), hash(vec2(x1, i.y + 1.0)), u.x), u.y); }
+float pfbm(vec2 p, float P){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * pn(p, P); p = p * 2.0 + vec2(0.0, 7.31); P *= 2.0; a *= 0.5; } return s; }
+/* the whirlpool's gas at one moment of its loop: dragged round faster the nearer the middle (rin: the disc's inner edge), and
+   drawn down into it; tau runs 0 to 2.6 seconds and the loop is crossfaded, so it never winds itself up into a smear */
+float gas(float th, float lr, float f, float rin, float tau){ float om = 1.25 * pow(clamp(rin / f, 0.05, 1.0), 1.5);
+  return pfbm(vec2((th + 2.1 * lr + tau * om) * 0.95493, lr * 3.6 + tau * 1.1), 6.0); }
 void main(){
   vec2 c = vUv - 0.5; vec2 cq = c * vec2(aspect, 1.0); float r2 = dot(cq, cq);
   vec2 uv = vUv + c * warp * r2 * 0.6;                                  // a little barrel warp in the rush of a jump
-  /* the warp is the mark's ring. Worked out in the ring's own frame (its long axis lensA, its short axis lensE of the
-     long one, lensR long), where the ring is the unit circle: inside it the light is dragged round and pulled down into a
-     dark mouth, most at the middle; the ring itself and the sky outside it are not bent, only dimmed */
-  float hole = 1.0;
+  /* THE WARP IS A BLACK HOLE IN THE MARK'S RING, fed like a whirlpool. Worked out two ways at once:
+     - on the screen, round the ring's middle (ds, in the ring's long half axes): the hole is a sphere, so its shadow and
+       the thin photon ring at its edge are true circles. The sky behind is lensed round it (each ray is bent by rE*rE/ds,
+       so the stars straight behind become a ring) and dragged round it, most near the edge;
+     - in the ring's own plane (q, where the ring is the unit circle): the whirlpool. Pink gas winds round in arms, faster
+       the nearer the middle, hottest (white) at its inner edge and deep magenta out at the ring, and is drawn down into the
+       hole. The near half of it passes in front of the shadow; the far half is hidden behind it and bent up over the top
+       as a thin arc, as light from behind a black hole is.
+     The ring itself and the worlds are not bent (see the solid test below); they are swallowed whole at the shadow's edge. */
+  float hole = 1.0, shade = 0.0; vec3 emis = vec3(0.0); vec2 uvB = uv;    // uvB: where the glow is read (never bent: it belongs to the things, not the sky)
   if (lensK > 0.001) {
     vec2 uv0 = uv;
     vec2 d = (uv - lensC) * vec2(aspect, 1.0), ax = vec2(cos(lensA), sin(lensA)), ay = vec2(-ax.y, ax.x);
     float E = max(lensE, 0.05), Rr = max(lensR, 1e-4);
     vec2 q = vec2(dot(d, ax), dot(d, ay) / E) / Rr; float f = length(q) + 1e-5;
-    float inside = 1.0 - smoothstep(0.7, 0.92, f), deep = clamp(1.0 - f, 0.0, 1.0);
-    float sw = -lensK * inside * (1.1 + 3.6 * deep * deep); float cs = cos(sw), sn = sin(sw); q = vec2(q.x * cs - q.y * sn, q.x * sn + q.y * cs);
-    q *= 1.0 + lensK * inside * 0.6 * deep;
-    float mouth = 1.0 - smoothstep(0.05, 0.16 + 0.5 * lensK, f), dimOut = 1.0 - lensK * 0.42 * smoothstep(1.15, 2.8, f);
-    hole = (1.0 - lensK * 0.94 * mouth) * dimOut;                                                   /* its mouth: no light comes back out of the middle; the sky round it dims as it feeds */
-    uv = lensC + (ax * q.x + ay * q.y * E) * Rr / vec2(aspect, 1.0);
-    /* the light is bent, the things are not: a world (or the ring) drawn here is shown whole where it is, and only goes dark
-       right at the mouth, so the globe and the three bodies are seen falling in complete and being swallowed. Where the bent
-       light would have come from a world, the light there is left unbent (so no smeared copy of it trails round) */
+    float ds = length(d) / Rr + 1e-5; vec2 dn = d / (ds * Rr);
+    float rh = 0.4 * E * lensH, rE = rh * 1.6;                                        // the shadow's radius, and the bending's
+    /* the sky: lensed and dragged round, fading out well beyond the ring */
+    float reach = 1.0 - smoothstep(1.3, 3.2, ds);
+    float src = ds - lensK * reach * rE * rE / ds;
+    float drag = lensK * reach * 1.7 * pow(clamp(rE / ds, 0.0, 2.6), 2.0);           // frame dragging: a whirl at the edge, next to nothing out at the ring
+    float cs = cos(drag), sn = sin(drag); vec2 dr = vec2(dn.x * cs - dn.y * sn, dn.x * sn + dn.y * cs);
+    uv = lensC + dr * src * Rr / vec2(aspect, 1.0);
+    float dimIn = 1.0 - lensK * 0.45 * (1.0 - smoothstep(0.45, 1.0, f)), dimOut = 1.0 - lensK * 0.42 * smoothstep(1.15, 2.8, f);
+    hole = dimIn * dimOut;
+    shade = lensH > 0.002 ? (1.0 - smoothstep(rh * 0.93, rh * 1.01, ds)) * min(1.0, lensK * 2.0) : 0.0;
+    /* the whirlpool */
+    float rin = rh * 1.55 + 0.025, th = atan(q.y, q.x), lr = log(f);
+    float prof = smoothstep(rin * 0.86, rin * 1.18, f) * (1.0 - smoothstep(0.72, 1.0, f));
+    if (prof > 0.001 || ds < rh * 1.9) {
+      float ph = fract(lensT / 2.6), wA = 1.0 - abs(2.0 * ph - 1.0);
+      float g = mix(gas(th, lr, f, rin, fract(ph + 0.5) * 2.6), gas(th, lr, f, rin, ph * 2.6), wA);
+      float arms = pow(0.5 + 0.5 * cos(3.0 * (th + 2.1 * lr) + lensT * 1.15), 2.5);
+      float hot = clamp(rin * 1.15 / f, 0.0, 1.0);
+      /* fine filaments wound tight along the spiral, their phase stirred by the gas, like the lines on water going down a drain */
+      float lines = pow(0.5 + 0.5 * cos(th * 14.0 + lr * 34.0 + lensT * 2.4 + g * 7.0), 5.0);
+      float dens = smoothstep(0.26, 0.82, g) * (0.4 + 0.6 * arms) * (0.55 + 0.75 * lines);
+      vec3 tone = mix(vec3(0.3, 0.01, 0.14), vec3(1.0, 0.11, 0.48), smoothstep(0.16, 0.6, hot));
+      tone = mix(tone, vec3(1.0, 0.8, 0.92), smoothstep(0.82, 1.0, hot));
+      float beam = 1.0 + 0.55 * dot(dn, vec2(-0.8, 0.6));                            // the side coming toward us is brighter
+      float far = smoothstep(-0.15, 0.15, q.y);                                        // the half of the disc behind the hole
+      float disc = dens * prof * (0.16 + 1.7 * hot * hot * hot) * beam * (1.0 - far * shade);
+      emis += tone * disc * lensK * 1.5;
+      /* the photon ring, hair thin and bright, with a soft breath round it; and the far disc bent up over the top */
+      float pr = ds - rh * 1.05;
+      emis += vec3(1.0, 0.8, 0.92) * (exp(-pr * pr / pow(rh * 0.03 + 0.0015, 2.0)) * 2.6 + exp(-pr * pr / pow(rh * 0.2, 2.0)) * 0.3) * beam * lensK * step(0.002, lensH);
+      float ar = ds - rh * 1.24, top = smoothstep(-0.25, 0.7, dot(dn, ay));
+      emis += vec3(1.0, 0.36, 0.66) * exp(-ar * ar / pow(rh * 0.11, 2.0)) * top * (0.35 + 0.9 * g) * beam * lensK * 0.9 * step(0.002, lensH);
+    }
+    /* the light is bent, the things are not: a world (or the ring) drawn here is shown whole where it is, and goes dark only
+       as it crosses the shadow's edge, so the globe and the three bodies are seen falling in complete and being swallowed.
+       Where the bent light would have come from a world, the light there is left unbent (so no smeared copy trails round) */
     if (solidZ > 0.0) {
       vec2 px = 3.0 / vec2(textureSize0.x, textureSize0.y);
       float keep = solidAt(uv0, px);
       float ghost = (1.0 - keep) * max(solidAt(uv, px * 0.7), solidAt(uv, px * 2.4));
       uv = mix(uv, uv0, max(keep, ghost));
-      hole = mix(hole, (1.0 - lensK * 0.97 * (1.0 - smoothstep(0.02, 0.09, f))) * dimOut, keep);
+      hole = mix(hole, dimOut, keep);
     }
   }
   vec2 fo = c * (fringe * (0.25 + r2 * 1.6));                          // lens fringing, stronger at the edges
   vec3 col = vec3(texture2D(src, uv - fo).r, texture2D(src, uv).g, texture2D(src, uv + fo).b);
   if (useDof > 0.5) { vec4 b = texture2D(dof, uv); float k = smoothstep(0.08, 0.6, b.a); col = mix(col, b.rgb, k); }
-  if (useBloom > 0.5) col += texture2D(bloom, uv).rgb * bloomK;
-  col *= exposure * hole;
+  if (useBloom > 0.5) col += texture2D(bloom, uvB).rgb * bloomK;
+  col *= exposure * hole * (1.0 - shade);
+  col += emis * exposure;                                              // the whirlpool's own light, in front of what it lenses
   col = aces(col);
   col = mix(col * 12.92, 1.055 * pow(max(col, 1e-6), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, col));   // to the screen's sRGB here, so the grade and grain work in what the eye sees
   // split tone: faintly cool shadows, warm porcelain highlights; a little more colour in the mids; blacks deep but not crushed
@@ -145,10 +188,10 @@ export function createPost(renderer, { phone, bloom = true, dof = true, samples 
   const blurP = quadPass(BLUR_FS, { src: { value: null }, texel: { value: new THREE.Vector2() }, radius: { value: 9 } }, { TAPS: phone ? 18 : 34 });
   const fin = quadPass(FINAL_FS, { src: { value: scene.texture }, bloom: { value: null }, dof: { value: null }, useDof: { value: 0 }, useBloom: { value: bloom ? 1 : 0 }, bloomK: { value: 0.2 },
     exposure: { value: 1.0 }, time: { value: 0 }, grain: { value: 0.018 }, vignette: { value: 0.55 }, fringe: { value: 0.0016 }, aspect: { value: 1 }, lift: { value: 0.006 }, warp: { value: 0 },
-    lensC: { value: new THREE.Vector2(0.5, 0.5) }, lensR: { value: 0.1 }, lensK: { value: 0 }, lensE: { value: 1 }, lensA: { value: 0 },
+    lensC: { value: new THREE.Vector2(0.5, 0.5) }, lensR: { value: 0.1 }, lensK: { value: 0 }, lensE: { value: 1 }, lensA: { value: 0 }, lensH: { value: 0 }, lensT: { value: 0 },
     depthT: { value: depthTex }, zNear: { value: 0.5 }, zFar: { value: 22000 }, solidZ: { value: 0 }, textureSize0: { value: new THREE.Vector2(1, 1) } });
   let cocRT = null, blurRT = null; let dofOn = !!dof, stale = false;
-  const st = { focus: 100, aperture: 0, warp: 0, fringeBoost: 0, lens: { u: 0.5, v: 0.5, r: 0.1, k: 0, e: 1, a: 0, z: 0 } };   // lens: the ring's middle (0-1 across, 0-1 up), its long half axis (in screen heights), strength, short/long, lean, and how far off the solid things end (nearer is a world, not sky); for one frame
+  const st = { focus: 100, aperture: 0, warp: 0, fringeBoost: 0, lens: { u: 0.5, v: 0.5, r: 0.1, k: 0, e: 1, a: 0, z: 0, h: 0, t: 0 } };   // lens: the ring's middle (0-1 across, 0-1 up), its long half axis (in screen heights), strength, short/long, lean, and how far off the solid things end (nearer is a world, not sky); for one frame
 
   function setSize(w, h) { // w, h: the drawing buffer in pixels
     scene.setSize(w, h);
@@ -178,7 +221,7 @@ export function createPost(renderer, { phone, bloom = true, dof = true, samples 
       fin.u.dof.value = blurRT.texture;
     }
     fin.u.useDof.value = useDof ? 1 : 0; fin.u.useBloom.value = bloom ? 1 : 0; fin.u.time.value = time; fin.u.warp.value = st.warp; fin.u.fringe.value = 0.0016 + st.fringeBoost;
-    fin.u.lensC.value.set(st.lens.u, st.lens.v); fin.u.lensR.value = st.lens.r; fin.u.lensK.value = st.lens.k; fin.u.lensE.value = st.lens.e === undefined ? 1 : st.lens.e; fin.u.lensA.value = st.lens.a || 0; fin.u.solidZ.value = st.lens.z || 0; fin.u.zNear.value = camera.near; fin.u.zFar.value = camera.far; fin.u.textureSize0.value.set(size.x, size.y); st.lens.k = 0;
+    fin.u.lensC.value.set(st.lens.u, st.lens.v); fin.u.lensR.value = st.lens.r; fin.u.lensK.value = st.lens.k; fin.u.lensE.value = st.lens.e === undefined ? 1 : st.lens.e; fin.u.lensA.value = st.lens.a || 0; fin.u.lensH.value = st.lens.h || 0; fin.u.lensT.value = st.lens.t || 0; fin.u.solidZ.value = st.lens.z || 0; fin.u.zNear.value = camera.near; fin.u.zFar.value = camera.far; fin.u.textureSize0.value.set(size.x, size.y); st.lens.k = 0;
     draw(fin, null);
   }
   /* switch the glow or the focus blur on or off; the targets are remade on the next frame */

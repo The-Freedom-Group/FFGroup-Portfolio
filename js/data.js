@@ -77,7 +77,7 @@ export const DATA = {
    { "key": "core", "label": "Core Operations", "color": "#ff3d9a", "people": [
     { "name": "Jojo Williams", "role": "Warehouse Operative", "type": "Full time", "bio": "Warehouse operative and the heartbeat of the culture. He came up through the placement programme and has been here five years, zero days missed, 2 to 3 hours on a bike every single day.", "nickname": "“Badger”", "badge": "5 years · not a single day missed", "note": "Jojo bikes 2 to 3 hours to work every day, rain, snow or shine. He embodies the spirit of Freedom Fire: honesty, heart and unwavering dedication. No excuses, just determination.", "pillar": true },
     { "name": "Dylan Griffiths", "role": "Warehouse Operative", "type": "Full time", "bio": "Full time warehouse operative at the heart of the Unit 19 refurbishment and dispatch operation." },
-    { "name": "Harrison Duckworth", "role": "Warehouse Operative", "type": "T Level Students", "bio": "T Level student on the warehouse floor who has already secured his job with the group, stepping up to full time.", "tag": "Secured job · Upcoming Full Time", "tagKind": "win" },
+    { "name": "Harrison Duckworth", "role": "Warehouse Operative", "type": "Full time", "bio": "Former T Level student on the warehouse floor who secured his job with the group and is now full time.", "tag": "Secured job · Full time", "tagKind": "win" },
     { "name": "Gary Hodson", "role": "Risk Assessor", "type": "Subcontractor", "bio": "Fire risk assessment specialist keeping every client site compliant with the Regulatory Reform (Fire Safety) Order." },
     { "name": "Callum", "role": "Warehouse Operative", "type": "Part time", "bio": "Warehouse operative who joined the team in November 2026 and works two days a week.", "tag": "New starter · November 2026" },
     { "name": "Peter", "role": "Warehouse Operative", "type": "Part time", "bio": "Warehouse operative who joined the team in November 2026 and works three and a half days a week.", "tag": "New starter · November 2026" },
@@ -98,8 +98,8 @@ export const DATA = {
     { "name": "Josh Okolanji", "role": "Ecommerce Assistant", "type": "Part time", "bio": "Part time ecommerce assistant balancing university study with the marketplace engine.", "tag": "University student" }
    ] },
    { "key": "web", "label": "Web Development", "color": "#38a9ff", "people": [
-    { "name": "Bill Nebo", "role": "Web Developer", "type": "Full time", "bio": "Former T Level student who secured his job with the group. Full time now, moving to part time through university.", "tag": "Secured job · Part time at university", "tagKind": "win" },
-    { "name": "Gabriel Mroczek", "role": "Web Developer", "type": "T Level Students", "bio": "Summer engineering placement on the web development team.", "tag": "Summer engineering placement" },
+    { "name": "Bill Nebo", "role": "Web Developer", "type": "Full time", "bio": "Former T Level student who secured his job with the group, now starting a degree apprenticeship alongside his role.", "tag": "Secured job · Degree apprenticeship", "tagKind": "win" },
+    { "name": "Gabriel Mroczek", "role": "Web Developer", "type": "Full time", "bio": "Former T Level student who secured his job with the group and is now full time on the web development team.", "tag": "Secured job · Full time", "tagKind": "win" },
     { "name": "Ayoola", "role": "T Level Digital Student", "type": "T Level Students", "bio": "T Level digital student on placement with the web development team, in on Fridays.", "tag": "Placement · Fridays", "nickname": "“Ayo”" },
     { "name": "James", "role": "T Level Digital Student", "type": "T Level Students", "bio": "T Level digital student on placement with the web development team, in on Fridays.", "tag": "Placement · Fridays" }
    ] },

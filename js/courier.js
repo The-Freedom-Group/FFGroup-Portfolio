@@ -23,11 +23,14 @@ import { $, $$, el, svg, clamp, lerp, smooth, span, STILL } from './kit.js';
 /* ───────── the drawing ─────────
    In its own units: the nose at (0, 0) pointing up, 48 long to the nozzles, the flame beyond. It is the launch vehicle of
    the last part (w-pad.js) at the same stations, drawn a little stouter so it holds at the rail's size: the core's ogive
-   nose, pink to 4.7, its fairing to 11.4, the carbon interstage, the pink band, the carbon skirt and three heat-tinted
-   bells; each booster's ogive nose, band, skirt and bell, and the attach fairing that holds it on. Every part is shaded as
-   a cylinder lit from the left (one gradient to a material, laid across each part's own box) and the ring welds are hair
-   lines (left off on the rail, where they would only be noise). The flame is three layers to an engine, the pink, a paler
-   pink and, at the nozzle, the white-hot core, with a shock diamond or two down the core's. */
+   nose, pink to 4.7, its fairing to 11.4, the carbon interstage with its grid fins (one face on, two edge on), the pink
+   band, the carbon skirt and three heat-tinted bells; each booster's ogive nose, band, skirt, bell and pink fin, and the
+   attach fairing that holds it on. Every part is shaded as a cylinder lit from the left (one gradient to a material, laid
+   across each part's own box), and over the paint lie what the launch rocket's clear coat shows: the long highlight of the
+   studio strip down the left of each body, the planet's pink kicker down the right, and the shade where the boosters
+   stand close to the core. The ring welds are hair lines (left off on the rail, where they would only be noise). The
+   flame is four layers to an engine, deep magenta, pink, a paler pink and the white-hot core, with shock diamonds down
+   each, a glow under the engines and a soft trail beyond. */
 export const ART = { w: 12.8, len: 48, tail: 16.4 };
 const CR = 2.5, BC = 4.1, BR = 1.38, CN = 11.4, PN = 4.7, BT = 21.4, BN = 25.4, NOZ = 47.3;   // the core's half-width; where each booster stands, its half-width; where the noses end and their pink; where the flames start
 const n2 = v => Math.round(v * 100) / 100;
@@ -35,6 +38,7 @@ const pathOf = pts => pts.map((p, i) => (i ? 'L' : 'M') + n2(p[0]) + ' ' + n2(p[
 /* a closed shape from its right-hand edge, top to bottom, and that edge's mirror about cx */
 const shape = (cx, edge) => pathOf(edge.concat(edge.slice().reverse().map(([x, y]) => [2 * cx - x, y])));
 const box = (x, y, w, h) => `M${n2(x)} ${n2(y)}h${n2(w)}v${n2(h)}h${n2(-w)}Z`;
+const oval = (cx, cy, rx, ry) => `M${n2(cx - rx)} ${n2(cy)}a${rx} ${ry} 0 1 0 ${n2(2 * rx)} 0a${rx} ${ry} 0 1 0 ${n2(-2 * rx)} 0Z`;
 /* the edge of a tangent ogive nose: its tip at (cx, y0), full radius r at y1; as far as `to` (where its pink ends), closer toward the tip */
 const nose = (cx, r, y0, y1, to = y1) => { const L = y1 - y0, rho = (r * r + L * L) / (2 * r);
   return Array.from({ length: 15 }, (_, i) => { const d = (to - y0) * Math.pow(i / 14, 1.6), x = L - d; return [cx + Math.sqrt(rho * rho - x * x) + r - rho, y0 + d]; }); };
@@ -46,47 +50,73 @@ const SEAMS = [15, 17.6, 20.1, 25.3, 27.9, 30.4, 33, 35.6, 38.2, 40.7], BSEAMS =
 /* one booster (s: 1 the right, -1 the left), mirrored point by point so the light stays on the left of both */
 const side = s => { const m = pts => pts.map(([x, y]) => [s * x, y]), cx = s * BC, edge = [...nose(BC, BR, BT, BN), [BC + BR, 44.2]];
   return { body: shape(cx, m(edge)), keel: shape(cx, m([...edge, [BC + 1.5, 46.5]])), nose: shape(cx, m(nose(BC, BR, BT, BN))), band: box(cx - BR, 29.9, 2 * BR, 0.9),
-    skirt: shape(cx, m([[BC + BR, 44.2], [BC + 1.5, 46.5]])), pod: box(s > 0 ? 2.4 : -2.82, 28.1, 0.42, 0.42), seams: BSEAMS.map(y => `M${n2(cx - BR)} ${y}h${2 * BR}`).join('') }; };
-const SIDES = [side(-1), side(1)], CORE_EDGE = [...nose(0, CR, 0, CN), [CR, 43.4]];
+    skirt: shape(cx, m([[BC + BR, 44.2], [BC + 1.5, 46.5]])), pod: box(s > 0 ? 2.4 : -2.82, 28.1, 0.42, 0.42), seams: BSEAMS.map(y => `M${n2(cx - BR)} ${y}h${2 * BR}`).join(''),
+    fin: pathOf([[4.85, 40.8], [6.3, 43.9], [6.3, 46.3], [4.85, 46.5]].map(([x, y]) => [s * x, y])) }; };   // its fin, turned out from the core: part of it seen across the booster's face
+const SIDES = [side(-1), side(1)], CORE_EDGE = [...nose(0, CR, 0, CN), [CR, 43.4]], B_EDGE = [...nose(BC, BR, BT, BN), [BC + BR, 44.2]];
+/* a strip down a body, from a to b of its half-width either side of its axis (edge: its right-hand edge about c0; cx: where it stands) */
+const strip = (edge, c0, cx, a, b) => pathOf(edge.map(([x, y]) => [cx + (x - c0) * a, y]).concat(edge.slice().reverse().map(([x, y]) => [cx + (x - c0) * b, y])));
+/* the grid fins on the interstage: the one facing the viewer, a frame and its lattice of blades at 45 degrees, and the two seen edge on */
+const GRID = box(-0.67, 13.38, 1.34, 1.24), STUBS = box(-2.95, 13.38, 0.45, 1.24) + box(2.5, 13.38, 0.45, 1.24);
+const LATTICE = (() => { let d = ''; const hx = 0.6, hy = 0.55, dx = Math.SQRT1_2;
+  for (const sg of [-1, 1]) for (let i = -4; i <= 4; i++) { const dy = sg * dx, cx = -dy * i * 0.3, cy = dx * i * 0.3, tx = [(-hx - cx) / dx, (hx - cx) / dx], ty = dy > 0 ? [(-hy - cy) / dy, (hy - cy) / dy] : [(hy - cy) / dy, (-hy - cy) / dy], t0 = Math.max(tx[0], ty[0]), t1 = Math.min(tx[1], ty[1]);
+    if (t1 - t0 > 0.05) d += `M${n2(cx + dx * t0)} ${n2(14 + cy + dy * t0)}L${n2(cx + dx * t1)} ${n2(14 + cy + dy * t1)}`; }
+  return d; })();
 const PARTS = {
-  keel: shape(0, [...CORE_EDGE, [2.66, 46.5]]) + SIDES.map(b => b.keel).join(''),
+  keel: shape(0, [...CORE_EDGE, [2.66, 46.5]]) + SIDES.map(b => b.keel + b.fin).join('') + STUBS,
   body: shape(0, CORE_EDGE), nose: shape(0, nose(0, CR, 0, CN, PN)), band: box(-CR, 21.8, 2 * CR, 1.5),
   carbon: box(-CR, 13.4, 2 * CR, 1.2) + shape(0, [[CR, 43.4], [2.66, 46.5]]),
-  seams: [11.55, ...SEAMS].map(y => `M${-CR} ${y}h${2 * CR}`).join('') + SIDES.map(b => b.seams).join(''),
+  seams: [11.55, ...SEAMS].map(y => `M${-CR} ${y}h${2 * CR}`).join('') + SIDES.map(b => b.seams).join('') + 'M1.55 15V43.2',   // and the cable raceway down the first stage
   bells: [[-1.15, 0.3, 0.84], [1.15, 0.3, 0.84], [0, 0.32, 0.9], [-BC, 0.26, 0.74], [BC, 0.26, 0.74]].map(e => bell(...e)),   // the core's two back bells, its front one, the boosters'
-  flames: [[0, 2, 64.4, 1.34, 59.4, 0.8, 54.9], [BC, 0.8, 57.8, 0.54, 54.3, 0.32, 51.3]],   // the core's and a booster's: where, then each layer's half-width at the nozzle and its tip (the pink, the paler pink, the white)
-  diamonds: 'M0 55.6l.34.75-.34.75-.34-.75ZM0 58.3l.26.6-.26.6-.26-.6Z'
+  /* the clear coat: the strip's highlight down the left of each body, the pink kicker down the right, and the shade beside the boosters */
+  hl: [strip(CORE_EDGE, 0, 0, -0.52, -0.34), ...[-1, 1].map(s => strip(B_EDGE, BC, s * BC, -0.56, -0.38))],
+  rim: [strip(CORE_EDGE, 0, 0, 0.8, 0.98), ...[-1, 1].map(s => strip(B_EDGE, BC, s * BC, 0.78, 0.97))],
+  ao: [[box(-CR, 21.4, 0.95, 22), 'al'], [box(CR - 0.95, 21.4, 0.95, 22), 'ar'], [box(BC - BR, BN, 0.6, 44.2 - BN), 'al'], [box(BR - BC - 0.6, BN, 0.6, 44.2 - BN), 'ar']],
+  /* the flames: the core's and a booster's: where, then each layer's half-width at the nozzle and its tip (the pink, the paler pink, the white, and the deep magenta round them all) */
+  flames: [[0, 2, 64.4, 1.34, 59.4, 0.8, 54.9, 2.55, 65.2], [BC, 0.8, 57.8, 0.54, 54.3, 0.32, 51.3, 1.05, 59.6]],
+  diamonds: 'M0 52.3l.42.9-.42.9-.42-.9ZM0 55.6l.34.75-.34.75-.34-.75ZM0 58.3l.26.6-.26.6-.26-.6Z' + [-BC, BC].map(x => `M${x} 50.5l.22.5-.22.5-.22-.5Z`).join(''),
+  glow: oval(0, 53.3, 6.6, 6)                                      // the light under the engines (its top is the flame's, so the flame scales from the nozzles still)
 };
 /* the paints: [down, stops]. Across a part (lit from the left), or down it, for a bell (bronze at the throat, blue and
-   violet down the middle, pale at the lip) and for each layer of the flame (fading out to its point) */
+   violet down the middle, pale at the lip), for each layer of the flame (fading out to its point) and for the clear
+   coat's highlight and kicker (fading out at each end) */
 const PAINT = {
   p: [0, [[0, '#d3cec4'], [0.1, '#efebe3'], [0.3, '#ffffff'], [0.52, '#f6f3ed'], [0.76, '#e2ddd3'], [0.93, '#c8c2b7'], [1, '#b3ada2']]],
   h: [0, [[0, '#e0207a'], [0.28, '#ff63aa'], [0.48, '#ff2d8d'], [0.8, '#e2187a'], [1, '#b8125f']]],
   c: [0, [[0, '#1b1c20'], [0.28, '#3b3d44'], [0.52, '#1d1e22'], [1, '#070708']]],
+  g: [0, [[0, '#5d6068'], [0.3, '#b9bcc3'], [0.55, '#7b7e86'], [1, '#3e4047']]],
   m: [1, [[0, '#a17b5d'], [0.5, '#5b4f7b'], [1, '#d9d3c9']]],
   s: [0, [[0, '#000', 0.5], [0.3, '#fff', 0.22], [0.5, '#000', 0], [1, '#000', 0.6]]],
+  w: [1, [[0, '#fff', 0], [0.1, '#fff', 0.85], [0.55, '#fff', 0.55], [0.93, '#fff', 0.3], [1, '#fff', 0]]],
+  r: [1, [[0, '#ff4fa0', 0], [0.12, '#ff4fa0', 0.55], [0.88, '#ff4fa0', 0.5], [1, '#ff4fa0', 0]]],
+  al: [0, [[0, '#2b1c22', 0.28], [1, '#2b1c22', 0]]],
+  ar: [0, [[0, '#2b1c22', 0], [1, '#2b1c22', 0.28]]],
+  xu: [1, [[0, '#c0126a', 0.6], [0.5, '#d81b7a', 0.3], [1, '#d81b7a', 0]]],
   xo: [1, [[0, '#ff2d8d', 1], [0.55, '#ff2d8d', 0.88], [1, '#ff2d8d', 0]]],
   xm: [1, [[0, '#ff8cc4', 1], [0.6, '#ff8cc4', 0.8], [1, '#ff8cc4', 0]]],
   xi: [1, [[0, '#ffffff', 1], [0.6, '#fff0f7', 0.9], [1, '#ffe3f0', 0]]]
 };
 /* draws the rocket into an svg (or a g): flame first, then a keyline that shows on a light ground, then the vehicle.
-   Returns the flame, so the caller can lengthen it. trail: a faint streak beyond the flame (the courier only). */
+   Returns the flame, so the caller can lengthen it. trail: a tapered streak beyond the flame (the courier only). */
 export function rocketArt(parent, { trail = false } = {}) {
   const n = rocketArt.n = (rocketArt.n || 0) + 1, g = svg('g', { class: 'rk-art' }, parent), defs = svg('defs', null, g), url = {};
-  for (const k in PAINT) { const [down, stops] = PAINT[k], id = `rk${n}${k}`, lg = svg('linearGradient', { id, x1: 0, y1: 0, x2: down ? 0 : 1, y2: down ? 1 : 0 }, defs); url[k] = `url(#${id})`;
-    for (const [o, c, a] of stops) svg('stop', { offset: o, 'stop-color': c, 'stop-opacity': a === undefined ? 1 : a }, lg); }
+  const grad = (tag, id, at, stops) => { const lg = svg(tag, Object.assign({ id }, at), defs); for (const [o, c, a] of stops) svg('stop', { offset: o, 'stop-color': c, 'stop-opacity': a === undefined ? 1 : a }, lg); return `url(#${id})`; };
+  for (const k in PAINT) { const [down, stops] = PAINT[k]; url[k] = grad('linearGradient', `rk${n}${k}`, { x1: 0, y1: 0, x2: down ? 0 : 1, y2: down ? 1 : 0 }, stops); }
+  url.gl = grad('radialGradient', `rk${n}gl`, { cx: 0.5, cy: 0.5, r: 0.5, fx: 0.5, fy: 0.12 }, [[0, '#ff2d8d', 0.5], [0.35, '#ff2d8d', 0.18], [1, '#ff2d8d', 0]]);   // brightest at the nozzles, nothing at its edge
   const part = (d, cls, fill, at = g) => svg('path', { d, class: cls, fill }, at);
-  const flame = svg('g', { class: 'rk-x' }, g), lick2 = svg('g', { class: 'rk-xf' }, flame);
-  if (trail) { const lg = svg('linearGradient', { id: `rk${n}t`, gradientUnits: 'userSpaceOnUse', x1: 0, y1: 56, x2: 0, y2: 82 }, defs);
-    svg('stop', { offset: 0, 'stop-color': '#ff74b8', 'stop-opacity': 0.5 }, lg); svg('stop', { offset: 1, 'stop-color': '#ff74b8', 'stop-opacity': 0 }, lg);
-    part('M-.7 56H.7V82H-.7Z', 'rk-t', `url(#rk${n}t)`, lick2); }
-  [['xo', 1], ['xm', 3], ['xi', 5]].forEach(([k, i]) => { const [c, b] = PARTS.flames; part(lick(c[0], c[i], c[i + 1]), 'rk-' + k, url[k], lick2); part(lick(-b[0], b[i], b[i + 1]) + lick(b[0], b[i], b[i + 1]), 'rk-' + k, url[k], lick2); });
+  const flame = svg('g', { class: 'rk-x' }, g); part(PARTS.glow, 'rk-gl', url.gl, flame); const lick2 = svg('g', { class: 'rk-xf' }, flame);
+  if (trail) {   /* the exhaust beyond the flame, widening and thinning away: three faint layers, one inside another, so its edges are soft */
+    const tf = grad('linearGradient', `rk${n}t`, { gradientUnits: 'userSpaceOnUse', x1: 0, y1: 52, x2: 0, y2: 96 }, [[0, '#ff74b8', 0], [0.12, '#ff74b8', 0.5], [0.5, '#ff74b8', 0.18], [1, '#ff74b8', 0]]);
+    [[1.7, 3.8, 0.3], [1.15, 2.5, 0.38], [0.6, 1.3, 0.5]].forEach(([a, b, o]) => svg('path', { d: `M${-a} 52C${-a * 1.1} 66 ${-b * 0.9} 82 ${-b} 96H${b}C${b * 0.9} 82 ${a * 1.1} 66 ${a} 52Z`, class: 'rk-t', fill: tf, 'fill-opacity': o }, lick2)); }
+  [['xu', 7], ['xo', 1], ['xm', 3], ['xi', 5]].forEach(([k, i]) => { const [c, b] = PARTS.flames; part(lick(c[0], c[i], c[i + 1]), 'rk-' + k, url[k], lick2); part(lick(-b[0], b[i], b[i + 1]) + lick(b[0], b[i], b[i + 1]), 'rk-' + k, url[k], lick2); });
   part(PARTS.diamonds, 'rk-xd', '#fff', lick2);
   part(PARTS.keel + PARTS.bells.join(''), 'rk-k', 'none');
   PARTS.bells.forEach(d => { part(d, 'rk-m', url.m); part(d, 'rk-s', url.s); });
   part(PARTS.body, 'rk-p', url.p); SIDES.forEach(b => part(b.body, 'rk-p', url.p));
   [PARTS.nose, PARTS.band, ...SIDES.flatMap(b => [b.nose, b.band])].forEach(d => part(d, 'rk-h', url.h));
   [PARTS.carbon, ...SIDES.map(b => b.skirt)].forEach(d => part(d, 'rk-c', url.c)); part(SIDES.map(b => b.pod).join(''), 'rk-c', '#2a2b30');
+  part(GRID + STUBS, 'rk-gf', url.g); part(LATTICE, 'rk-g', 'none');
+  PARTS.ao.forEach(([d, k]) => part(d, 'rk-o', url[k])); PARTS.rim.forEach(d => part(d, 'rk-rim', url.r)); PARTS.hl.forEach(d => part(d, 'rk-hl', url.w));
+  SIDES.forEach(b => part(b.fin, 'rk-h', url.h));
   part(PARTS.seams, 'rk-d', 'none');
   return flame;
 }
@@ -644,7 +674,7 @@ export function createCourier({ byId, sys, mapSpan = [0.44, 0.895] }) {
       if (key !== globe.key) { globe.key = key; globe.ok = true; globe.x = o.x; globe.y = o.y; globe.r = r; again = true; why = 'globe ' + key; } }
     /* the patrol is laid out once the view has settled on the finished system (the year marks are where the world
        draws them); the first time, it fades in over a third of a second, in case it is laid while it is in sight */
-    if (world && sys) { const S = sys.state, E = S.slots.enterprise, built = S.pose >= 0.999 && S.ring[4] >= 0.999 && world.out.dive < 0.003;
+    if (world && sys) { const S = sys.state, E = S.slots.enterprise, built = S.pose >= 0.999 && world.out.dive < 0.003;
       if (built) { const key = [vw, vh, S.wide, E.x.toFixed(1), E.y.toFixed(1), E.r.toFixed(1)].join(), e = world.out.worlds.enterprise;
         if (key !== sysKey && Math.abs(e.x - E.x) + Math.abs(e.y - E.y) < 1.5) { const had = !!sysRoute; sysKey = key; sysRoute = buildSys(S, world.out); if (!had && sysRoute) { sysT0 = performance.now(); sysShow = 0; } again = true; why = 'system'; } } }
     if (sysShow < 1) sysShow = clamp((performance.now() - sysT0) / 330);

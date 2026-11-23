@@ -109,6 +109,11 @@ void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = min
 const SMOKE_FS = `uniform sampler2D map; varying float vA; varying float vH;
 void main(){ float a = texture2D(map, gl_PointCoord).a * vA; if (a < 0.004) discard; vec3 cold = vec3(0.27, 0.26, 0.3), warm = vec3(0.95, 0.46, 0.62), hot = vec3(2.3, 1.3, 1.6);
   vec3 c = mix(cold, warm, smoothstep(0.0, 0.6, vH)); c = mix(c, hot, smoothstep(0.6, 1.0, vH)); gl_FragColor = vec4(c, a); }`;
+/* a spark: a hot point, white-hot while it is fresh and pink as it cools, added to what is behind it */
+const SPARK_VS = `attribute float aA; uniform float px; varying float vA;
+void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(0.6 * px / max(1.0, -mv.z), 1.5, 8.0); vA = aA; gl_Position = projectionMatrix * mv; }`;
+const SPARK_FS = `varying float vA; void main(){ if (vA <= 0.0) discard; float r = length(gl_PointCoord - 0.5) * 2.0, k = exp(-r * r * 4.0) * (1.0 - smoothstep(0.8, 1.0, r));
+  gl_FragColor = vec4(mix(vec3(2.2, 0.3, 1.0), vec3(3.4, 2.8, 3.1), smoothstep(0.55, 1.0, vA)) * k * vA, 1.0); }`;
 /* an engine's flame: a volume inside a bounding cylinder (its axis +z from the nozzle exit), marched along the view ray, as
    the group site's FG-01 draws its own. JETS nozzles feed it: apart at the exits, they run together into one column a
    little way down. White-hot down the middle, through the pink to a deep magenta at the edge, turbulent at its skin, with
@@ -327,7 +332,7 @@ export function createPad({ renderer, small, dpr, spec }) {
     [3.14, 30.66, 32.16, 33.44, 33.76].forEach(rivets);
     for (const phi of [-Math.PI / 3, Math.PI * 2 / 3]) { const x = U(phi); band(r, x - 1.1 * k, 0, 2.2 * k, Y(33.6), '#4c4c4c', w); band(c, x - 0.6 * k, 0, 1.2 * k, Y(33.6), 'rgba(70,60,52,.24)', w);   // the fairing's split line
       for (let y = 33.8; y < 42.5; y += 0.17) for (const s of [-1, 1]) dot(r, x + s * 3.2 * k, Y(y), 0.95 * k, '#d4d4d4', w); }
-    [[-0.32, 4.4, 0.8, 0.55], [0.62, 6.15, 0.5, 0.5], [-0.95, 11.2, 0.6, 0.9], [0.18, 26.5, 0.7, 0.5], [0.45, 32.85, 0.55, 0.4], [2.6, 8, 0.6, 0.6], [3.7, 19, 0.7, 0.5]].forEach(([phi, y, hw, hh]) => {   // hatches
+    [[-0.32, 4.4, 0.8, 0.55], [0.62, 6.15, 0.5, 0.5], [-0.95, 11.2, 0.6, 0.9], [0.18, 28.7, 0.7, 0.5], [0.45, 32.85, 0.55, 0.4], [2.6, 8, 0.6, 0.6], [3.7, 19, 0.7, 0.5]].forEach(([phi, y, hw, hh]) => {   // hatches
       const x0 = U(phi) - hw * px / 2, y0 = Y(y + hh / 2), ww = hw * px, h2 = Y(y - hh / 2) - y0;
       for (const o of [0, -w, w]) { r.strokeStyle = '#555'; r.lineWidth = 1.5 * k; r.strokeRect(x0 + o, y0, ww, h2); c.strokeStyle = 'rgba(70,60,52,.3)'; c.lineWidth = k; c.strokeRect(x0 + o, y0, ww, h2); }
       for (const [fx, fy] of [[0.12, 0.15], [0.88, 0.15], [0.12, 0.85], [0.88, 0.85]]) { dot(r, x0 + ww * fx, y0 + h2 * fy, 1.1 * k, '#d8d8d8', w); dot(c, x0 + ww * fx, y0 + h2 * fy, 0.8 * k, 'rgba(70,60,52,.4)', w); } });
@@ -349,14 +354,20 @@ export function createPad({ renderer, small, dpr, spec }) {
       fragmentShader: `varying vec3 vDir; void main(){ vec3 d = normalize(vDir); vec3 c = mix(vec3(0.05, 0.026, 0.045), vec3(0.008, 0.01, 0.026), smoothstep(0.0, 0.5, d.y)); gl_FragColor = vec4(mix(c, vec3(0.01, 0.01, 0.013), smoothstep(0.0, -0.08, d.y)), 1.0); }` })));
     [[-82, 12, 12, 7, [9, 10, 12]], [66, 6, 48, 6, [8, 7, 6.5]], [44, 16, -58, 7, [10, 3.5, 6]], [30, 46, 46, 9, [5, 4.6, 4.3]], [0.4, 0.5, -0.75, 10, [0.9, 0.25, 0.55]]].forEach(([x, y, z, s, c]) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(s, s * 0.7), new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), side: THREE.DoubleSide })); m.position.set(x, y, z).normalize().multiplyScalar(40); m.lookAt(0, 0, 0); e.add(m); });
+    /* and two tall strips, the way a studio lights a car: a cool one at the front left lays one long clean highlight down
+       every body, and a pink one behind on the right, the planet's side, gives a kicker down the other edge */
+    [[-0.75, 0.12, 0.65, 4.5, 34, [6, 6, 6.5]], [0.82, 0.18, -0.52, 3.2, 30, [4.2, 0.8, 2.2]]].forEach(([x, y, z, w2, h2, c]) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w2, h2), new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), side: THREE.DoubleSide })); m.position.set(x, y, z).normalize().multiplyScalar(40); m.lookAt(0, m.position.y, 0); e.add(m); });
     const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(e, 0.02).texture; pm.dispose(); e.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); return t; })();
   /* a floodlight caught in the clear coat is a pinpoint far brighter than the paint round it, and the bloom would ring it
      with a halo: past the paint's own brightness the light rolls off on a soft shoulder, so a glint stays a glint */
   const tame = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>',
+    /* and a rim round each body's edge, pink on the planet's side and cool on the other, so the vehicle stands off the night */
+    'float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0); outgoingLight += rimF * (vec3(1.0, 0.24, 0.6) * smoothstep(-0.2, 0.6, normal.x) * 0.85 + vec3(0.55, 0.66, 1.0) * smoothstep(-0.2, 0.6, -normal.x) * 0.3);\n' +
     'float pk = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); if (pk > 0.9) outgoingLight *= (0.9 + 0.35 * (1.0 - exp((0.9 - pk) / 0.35))) / pk;\n#include <opaque_fragment>'); }; return m; };
   const PH = o => tame(new THREE.MeshPhysicalMaterial(Object.assign({ envMap: env, envMapIntensity: 0.8, metalness: 0 }, o))), NS = s => new THREE.Vector2(s, s);
-  const paint = PH({ color: 0xffffff, map: skinCol, normalMap: skinNrm, normalScale: NS(0.55), roughness: 0.46, clearcoat: 1, clearcoatRoughness: 0.16, clearcoatNormalMap: skinNrm, clearcoatNormalScale: NS(0.4) });
-  const pinkPaint = PH({ color: 0xff2d8d, emissive: 0xff2d8d, emissiveIntensity: 0.05, normalMap: skinNrm, normalScale: NS(0.55), roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.14, clearcoatNormalMap: skinNrm, clearcoatNormalScale: NS(0.4) });
+  const paint = PH({ envMapIntensity: 0.6, color: 0xffffff, map: skinCol, normalMap: skinNrm, normalScale: NS(0.55), roughness: 0.46, clearcoat: 1, clearcoatRoughness: 0.16, clearcoatNormalMap: skinNrm, clearcoatNormalScale: NS(0.4) });
+  const pinkPaint = PH({ envMapIntensity: 0.65, color: 0xff2d8d, emissive: 0xff2d8d, emissiveIntensity: 0.05, normalMap: skinNrm, normalScale: NS(0.55), roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.14, clearcoatNormalMap: skinNrm, clearcoatNormalScale: NS(0.4) });
   const carbonFibre = PH({ color: 0x121316, normalMap: carbonNrm, normalScale: NS(0.7), roughness: 0.5, metalness: 0.2, clearcoat: 0.5, clearcoatRoughness: 0.3, envMapIntensity: 1 });
   const metal = new THREE.MeshStandardMaterial({ color: 0x34373e, roughness: 0.45, metalness: 0.85, envMap: env });
   const bellMat = tame(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, metalness: 0.92, roughness: 0.3, normalMap: bellNrm, normalScale: NS(0.6), side: THREE.DoubleSide, envMap: env, envMapIntensity: 1.2 }));
@@ -409,6 +420,37 @@ export function createPad({ renderer, small, dpr, spec }) {
     put(carbonFibre, new THREE.CapsuleGeometry(0.15, 0.5, 4, 12).rotateZ(Math.PI / 2).scale(1, 0.9, 1.6).translate(sx * (R + 0.1), 17.6, 0));
     for (const z of [-1, 1]) rod(V(sx * 1.8, 3.5, z * 0.55), V(sx * 2.14, 4.6, z * 0.32), 0.045);
     rod(V(sx * 1.8, 4.1, 0), V(sx * 2.14, 4.1, 0), 0.05); }
+  /* ───────── more of the real thing ─────────
+     Grid fins stowed flat on the interstage (a frame, a lattice of thin blades at 45 degrees, a hinge block); four landing
+     legs folded up the first stage (carbon, a piston down each, a foot pad at the bottom); two pink fins at each booster's
+     foot, turned out from the core. Their skin is read from one plain patch of the body's, so no weld or rivet of it is
+     stretched across them */
+  const flatUV = (g, u, v) => { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, u, v); return g; };
+  const PLAIN = [0.06, 14.2 / SKIN];
+  for (const phi of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    const FW = 1.0, FH = 1.15, FT = 0.14, fb = 0.055, yc = 31.4, fz = R + 0.2, ha = FW / 2 - fb / 2, hb = FH / 2 - fb / 2;
+    const bar = (w, h, d, x, y, z, rz) => { const g = new THREE.BoxGeometry(w, h, d); if (rz) g.rotateZ(rz); put(metal, g.translate(x, y, z).rotateY(phi)); };
+    bar(FW, fb, FT, 0, yc + FH / 2, fz); bar(FW, fb, FT, 0, yc - FH / 2, fz); bar(fb, FH, FT, -FW / 2, yc, fz); bar(fb, FH, FT, FW / 2, yc, fz);
+    for (const sg of [-1, 1]) for (let i = -5; i <= 5; i++) {   /* the blades: lines across the frame at 45 degrees, each cut to the frame */
+      const dx = Math.SQRT1_2, dy = sg * Math.SQRT1_2, cx = -dy * i * 0.13, cy = dx * i * 0.13;
+      const tx = [(-ha - cx) / dx, (ha - cx) / dx], ty = dy > 0 ? [(-hb - cy) / dy, (hb - cy) / dy] : [(hb - cy) / dy, (-hb - cy) / dy];
+      const t0 = Math.max(tx[0], ty[0]), t1 = Math.min(tx[1], ty[1]); if (t1 - t0 < 0.05) continue;
+      const tm = (t0 + t1) / 2; bar(t1 - t0, 0.022, FT * 0.85, cx + dx * tm, yc + cy + dy * tm, fz, Math.atan2(dy, dx)); }
+    bar(0.42, 0.22, 0.26, 0, yc + FH / 2 + 0.13, R + 0.08);           // the hinge and its actuator
+  }
+  { const LEG = new THREE.Shape(); LEG.moveTo(-0.36, 0); LEG.lineTo(0.36, 0); LEG.lineTo(0.2, 9.4); LEG.lineTo(-0.2, 9.4); LEG.closePath();
+    for (const phi of [Math.PI / 4, -Math.PI / 4, Math.PI * 3 / 4, -Math.PI * 3 / 4]) {
+      const g = new THREE.ExtrudeGeometry(LEG, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.045, bevelSize: 0.045, bevelSegments: 2, curveSegments: 1 }), p = g.attributes.position, uv = g.attributes.uv;
+      for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) * 0.22 + p.getZ(i) * 0.1, 0.5);
+      put(carbonFibre, g.translate(0, 0.75, R + 0.17).rotateY(phi));
+      put(metal, new THREE.CylinderGeometry(0.055, 0.055, 7.6, 8).translate(0, 5.3, R + 0.46).rotateY(phi));                       // the piston
+      put(metal, new THREE.CylinderGeometry(0.11, 0.11, 0.5, 10).translate(0, 9.15, R + 0.46).rotateY(phi));                      // its head
+      put(metal, new THREE.CylinderGeometry(0.44, 0.52, 0.2, 18).rotateX(Math.PI / 2).translate(0, 0.95, R + 0.45).rotateY(phi));   // the foot pad
+    } }
+  { const FIN = new THREE.Shape(); FIN.moveTo(0, 0.3); FIN.lineTo(0, 3.0); FIN.lineTo(0.95, 1.75); FIN.lineTo(0.95, 0.55); FIN.closePath();
+    for (const sx of [-1, 1]) for (const a of [-0.8, 0.8]) {
+      const g = new THREE.ExtrudeGeometry(FIN, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 1, curveSegments: 1 });
+      put(pinkPaint, flatUV(g, ...PLAIN).translate(BR - 0.03, 0, -0.035).rotateY(sx > 0 ? a : Math.PI + a).translate(sx * BX, 0, 0)); } }
   /* join each material's parts */
   for (const [mat, list] of byMat) { const names = Object.keys(list[0].attributes), g = new THREE.BufferGeometry(), idx = []; let n = 0;
     for (const nm of names) { const sz = list[0].attributes[nm].itemSize, arr = new Float32Array(list.reduce((s, q) => s + q.attributes[nm].count * sz, 0)); let o = 0; for (const q of list) { arr.set(q.attributes[nm].array, o); o += q.attributes[nm].count * sz; } g.setAttribute(nm, new THREE.BufferAttribute(arr, sz)); }
@@ -421,6 +463,15 @@ export function createPad({ renderer, small, dpr, spec }) {
   const drawDecal = () => { const c = document.createElement('canvas'); c.width = 256; c.height = 1792; const x = c.getContext('2d'); x.translate(128, 896); x.rotate(-Math.PI / 2); x.font = '400 150px Michroma, "Arial Black", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#101010'; x.fillText('FREEDOM', 0, 6);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; decalMat.map = t; decalMat.needsUpdate = true; decal.visible = true; };
   (document.fonts && document.fonts.load ? document.fonts.load('400 150px Michroma').then(drawDecal, drawDecal) : Promise.resolve().then(drawDecal));
+  /* the group's own mark above the name, in the name's column: the real artwork in its own colours, its white lettering
+     turned carbon so it reads on the porcelain */
+  const markMat = PH({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.12 });
+  const mark = add(new THREE.CylinderGeometry(R + 0.005, R + 0.005, 3, 32, 1, true, -0.8, 1.6), markMat, 0, 26.55, 0, rocket); mark.rotation.y = 0.35; mark.visible = false;
+  { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * 3 / (R * 1.6)); const x = c.getContext('2d'), s2 = c.height * 0.9, w2 = s2 * img.width / img.height;
+      x.drawImage(img, (c.width - w2) / 2, (c.height - s2) / 2, w2, s2); const d = x.getImageData(0, 0, c.width, c.height), q = d.data;
+      for (let i = 0; i < q.length; i += 4) { const mx = Math.max(q[i], q[i + 1], q[i + 2]), mn = Math.min(q[i], q[i + 1], q[i + 2]); if (mx > 150 && mx - mn < 40) { q[i] = 16; q[i + 1] = 16; q[i + 2] = 16; } }
+      x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; markMat.map = t; markMat.needsUpdate = true; mark.visible = true; };
+    img.src = 'assets/brand/group-logo-white.png'; }
 
   /* the flames: one volume for the core's three engines (they run together a little way down) and one for each booster's */
   const steps = small ? 6 : spec && spec.lite ? 8 : 11;
@@ -436,6 +487,16 @@ export function createPad({ renderer, small, dpr, spec }) {
   const sGeo = new THREE.BufferGeometry(); sGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sGeo.setAttribute('aSize', new THREE.BufferAttribute(sSize, 1)); sGeo.setAttribute('aAlpha', new THREE.BufferAttribute(sAlpha, 1)); sGeo.setAttribute('aHeat', new THREE.BufferAttribute(sHeat, 1));
   const smokeMat = new THREE.ShaderMaterial({ uniforms: { map: { value: puff }, px: { value: 800 } }, vertexShader: SMOKE_VS, fragmentShader: SMOKE_FS, transparent: true, depthWrite: false, fog: false });
   const smoke = new THREE.Points(sGeo, smokeMat); smoke.frustumCulled = false; smoke.renderOrder = 7; scene.add(smoke); let cursor = 0;
+  /* sparks: embers thrown down out of the engines while they burn near the ground; they skip off the pad and scatter */
+  const NK = small ? 130 : 340, kp = new Float32Array(NK * 3), kv = new Float32Array(NK * 3), kl = new Float32Array(NK), km = new Float32Array(NK).fill(1), kA = new Float32Array(NK); let kc = 0;
+  const kGeo = new THREE.BufferGeometry(); kGeo.setAttribute('position', new THREE.BufferAttribute(kp, 3)); kGeo.setAttribute('aA', new THREE.BufferAttribute(kA, 1));
+  const sparkMat = new THREE.ShaderMaterial({ uniforms: { px: { value: 800 } }, vertexShader: SPARK_VS, fragmentShader: SPARK_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const sparks = new THREE.Points(kGeo, sparkMat); sparks.frustumCulled = false; sparks.renderOrder = 9; scene.add(sparks);
+  function spark(y, rate, dt) { let n = Math.floor(rate * dt + rnd()); while (n-- > 0) { const j = kc * 3, side = rnd(), e = ENG[Math.floor(rnd() * 3) % 3];
+    kp[j] = side < 0.5 ? e[0] + (rnd() - 0.5) * 0.6 : (side < 0.75 ? -BX : BX) + (rnd() - 0.5) * 0.5; kp[j + 1] = y - rnd() * 2; kp[j + 2] = side < 0.5 ? e[1] + (rnd() - 0.5) * 0.6 : (rnd() - 0.5) * 0.5;
+    if (y < 6) { const an = rnd() * Math.PI * 2, o = 16 + rnd() * 22; kp[j + 1] = 2.5 + rnd() * 0.6; kv[j] = Math.cos(an) * o; kv[j + 1] = 3 + rnd() * 9; kv[j + 2] = Math.sin(an) * o; }   // low: the exhaust hits the deck and throws them out across it
+    else { kv[j] = (rnd() - 0.5) * 12; kv[j + 1] = -26 - rnd() * 24; kv[j + 2] = (rnd() - 0.5) * 12; }                                                                   // higher: down out of the engines
+    kl[kc] = km[kc] = 0.5 + rnd() * 0.9; kc = (kc + 1) % NK; } }
   function emit(x, y, z, vx, vy, vz, life, s0, s1, a) { const p = parts[cursor]; sp[cursor * 3] = x; sp[cursor * 3 + 1] = y; sp[cursor * 3 + 2] = z; p.v.set(vx, vy, vz); p.life = p.max = life; p.s0 = s0; p.s1 = s1; p.a = a; cursor = (cursor + 1) % N; }
   const mist = []; for (let i = 0; i < (small ? 7 : 14); i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: 0x8f9bb8, transparent: true, opacity: 0.05 + rnd() * 0.05, depthWrite: false, fog: false })); s.position.set(-170 + rnd() * 340, 3 + rnd() * 5, -60 + rnd() * 150); s.scale.set(90 + rnd() * 90, 14 + rnd() * 10, 1); s.userData.v = 0.6 + rnd() * 1.2; s.userData.o = s.material.opacity; scene.add(s); mist.push(s); }
 
@@ -451,7 +512,7 @@ export function createPad({ renderer, small, dpr, spec }) {
   const out = { x: 0, y: 0, h: 0, top: 0, base: 0, vis: false, onPad: false, k: 0, on: false, down: 0, planetX: 0, planetY: 0, dusk: 0 };
   const dirOf = (az, el, o) => o.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
   const toPx = v => { pv.copy(v).project(camera); px.x = (pv.x * 0.5 + 0.5) * W; px.y = (-pv.y * 0.5 + 0.5) * H; return px; };
-  function resize(w, h) { W = w; H = h; camera.aspect = w / h; camera.updateProjectionMatrix(); smokeMat.uniforms.px.value = h * (renderer.getPixelRatio ? renderer.getPixelRatio() : 1) / (2 * TANH); placePlanet(w, h); first = true; }
+  function resize(w, h) { W = w; H = h; camera.aspect = w / h; camera.updateProjectionMatrix(); smokeMat.uniforms.px.value = sparkMat.uniforms.px.value = h * (renderer.getPixelRatio ? renderer.getPixelRatio() : 1) / (2 * TANH); placePlanet(w, h); first = true; }
   function update(s, dt, time) {
     const phone = W < 900, lo = s.liftoff, e = s.raise.pe;
     const dusk = 1 - span(e, 0.83, 0.99);                                    // the evening: dusk through the raise, night as it ends
@@ -484,6 +545,7 @@ export function createPad({ renderer, small, dpr, spec }) {
       const rate = (small ? 90 : 210) * thrust * (1 - clamp(ry / 120)); let n = Math.floor(rate * dt + rnd());
       while (n-- > 0) { const a = rnd() * Math.PI * 2, r = 0.5 + rnd() * 2.5, out = 9 + rnd() * 26; emit(Math.cos(a) * r, 1 + rnd() * 2 + Math.min(ry, 10) * 0.2, Math.sin(a) * r, Math.cos(a) * out, 1 + rnd() * 5, Math.sin(a) * out * (0.8 + 0.5 * rnd()), 3.5 + rnd() * 3.5, 4 + rnd() * 4, 26 + rnd() * 34, 0.34 + rnd() * 0.26); }
       if (ry > 2) { let k = Math.floor((small ? 22 : 46) * dt + rnd()); while (k-- > 0) emit((rnd() - 0.5) * 3, rocket.position.y - 4 - rnd() * 16, (rnd() - 0.5) * 3, (rnd() - 0.5) * 4, -22 - rnd() * 16, (rnd() - 0.5) * 4, 1.6 + rnd() * 1.4, 4, 16 + rnd() * 10, 0.42); }
+      if (ry < 50) spark(2.2 + ry + EXIT, (small ? 110 : 260) * thrust * (1 - ry / 50), dt);
       if (T > 5.6 && done) { const d = done; done = null; d(); }
     } else ry = 0;
     /* the camera */
@@ -533,11 +595,15 @@ export function createPad({ renderer, small, dpr, spec }) {
         let n = Math.floor((small ? 60 : 140) * near * near * thrust * dt + rnd() * 0.999);
         while (n-- > 0) { const an = rnd() * Math.PI * 2, r = 1 + rnd() * 3, o = 9 + rnd() * 22; emit(Math.cos(an) * r, 0.8 + rnd() * 1.6, Math.sin(an) * r, Math.cos(an) * o, 0.4 + rnd() * 3, Math.sin(an) * o * (0.8 + 0.5 * rnd()), 2.4 + rnd() * 2.8, 3 + rnd() * 3, 16 + rnd() * 22, 0.2 + rnd() * 0.2); }
         let m = Math.floor((small ? 12 : 26) * thrust * dt + rnd() * 0.999); while (m-- > 0) emit((rnd() - 0.5) * 3, 2.2 + hgt - 7 - rnd() * 9, (rnd() - 0.5) * 3, (rnd() - 0.5) * 3, -13 - rnd() * 9, (rnd() - 0.5) * 3, 0.8 + rnd() * 0.8, 3, 8 + rnd() * 6, 0.28);
+        if (near > 0.4) spark(2.2 + hgt + EXIT, (small ? 30 : 70) * thrust * (near - 0.4) / 0.6, dt);
       }
       const down = a >= DOWN;   /* the touch: a ring of dust and steam rolls out across the apron */
       if (down && !wasDown && !first) for (let i = 0; i < (small ? 34 : 70); i++) { const an = rnd() * Math.PI * 2, o = 12 + rnd() * 26; emit(Math.cos(an) * 2.5, 0.8 + rnd() * 1.4, Math.sin(an) * 2.5, Math.cos(an) * o, 0.3 + rnd() * 2.4, Math.sin(an) * o, 3 + rnd() * 3.4, 4 + rnd() * 3, 22 + rnd() * 26, 0.22 + rnd() * 0.2); }
       wasDown = down;
-      if (a >= 1) { vent += dt; if (vent > 0.16) { vent = 0; emit(-1.9 + rnd() * 0.4, 6 + rnd() * 20, 1.4, -1.5 - rnd() * 1.5, 0.3 + rnd() * 0.6, 0.4 + rnd(), 2.6 + rnd() * 1.5, 0.8, 5 + rnd() * 3, 0.1); } }
+      if (a >= 1) { const VT = small ? 0.09 : 0.045; vent += dt; while (vent > VT) { vent -= VT; const w = rnd();   /* the tanks vent while it stands: cold vapour off the interstage, the boosters' tops and the lower tank, falling as cold air does */
+        if (w < 0.3) emit(-0.9 + rnd() * 0.3, 33.1 + rnd() * 0.4, 1.75, -1.2 - rnd() * 1.4, -0.4 - rnd() * 0.8, 1.2 + rnd(), 3 + rnd() * 1.6, 0.9, 6 + rnd() * 4, 0.16);
+        else if (w < 0.62) { const sx = rnd() < 0.5 ? -1 : 1; emit(sx * (BX + 0.8), 22 + rnd() * 1.2, 0.6, sx * (1 + rnd() * 1.2), -0.6 - rnd() * 0.9, 0.5 + rnd() * 0.6, 2.8 + rnd() * 1.4, 0.8, 5 + rnd() * 3, 0.14); }
+        else emit(-1.5 + rnd() * 0.3, 9 + rnd() * 12, 1.3, -1.3 - rnd() * 1.4, -1 - rnd() * 1.2, 0.5 + rnd(), 2.6 + rnd() * 1.5, 0.8, 5 + rnd() * 3.5, 0.12); } }
     }
     first = false;
     rocket.position.y = 2.2 + ry + hgt; rocket.rotation.z = lean; rocket.visible = T >= 0 || a > 0;
@@ -557,6 +623,13 @@ export function createPad({ renderer, small, dpr, spec }) {
       p.v.x *= 1 - 1.3 * dt; p.v.z *= 1 - 1.3 * dt; p.v.y += (u > 0.12 ? 2.6 : 0) * dt * (p.v.y < 0 ? 0 : 1); if (sp[j + 1] < 0.8 && p.v.y < 0) { p.v.y = 0.4; const a = rnd() * 6.28; p.v.x += Math.cos(a) * 14; p.v.z += Math.sin(a) * 14; }
       sp[j] += p.v.x * dt; sp[j + 1] += p.v.y * dt; sp[j + 2] += p.v.z * dt; sSize[i] = lerp(p.s0, p.s1, Math.sqrt(u)); sAlpha[i] = p.a * Math.min(1, u * 9) * (1 - u) * (1 - u); sHeat[i] = Math.max(0, 1 - u * 3.2) * (p.a > 0.2 ? 1 : 0); }
     sGeo.attributes.position.needsUpdate = sGeo.attributes.aSize.needsUpdate = sGeo.attributes.aAlpha.needsUpdate = sGeo.attributes.aHeat.needsUpdate = true;
+    /* sparks: fall, skip off the pad losing most of their speed, scatter, cool */
+    let liveK = false;
+    for (let i = 0; i < NK; i++) { if (kl[i] <= 0) { kA[i] = 0; continue; } liveK = true; kl[i] -= dt; const j = i * 3;
+      kv[j + 1] -= 24 * dt; kp[j] += kv[j] * dt; kp[j + 1] += kv[j + 1] * dt; kp[j + 2] += kv[j + 2] * dt;
+      if (kp[j + 1] < 0.3 && kv[j + 1] < 0) { kp[j + 1] = 0.3; kv[j + 1] *= -0.28; kv[j] = kv[j] * 0.7 + (rnd() - 0.5) * 22; kv[j + 2] = kv[j + 2] * 0.7 + (rnd() - 0.5) * 22; }
+      kA[i] = Math.max(0, kl[i] / km[i]); }
+    sparks.visible = liveK; if (liveK) kGeo.attributes.position.needsUpdate = kGeo.attributes.aA.needsUpdate = true;
     /* the ground mist drifts, and takes the colour of the exhaust as the rocket nears it */
     const lit = T >= 0 ? 0 : thrust * clamp(1 - hgt / 110);
     mist.forEach(m => { m.position.x += m.userData.v * dt; if (m.position.x > 190) m.position.x = -190; const nr = lit * clamp(1 - Math.hypot(m.position.x, m.position.z - 20) / 170); m.material.opacity = m.userData.o * (1 + nr * 3.2); m.material.color.copy(mistCold).lerp(mistWarm, nr); });
@@ -568,8 +641,8 @@ export function createPad({ renderer, small, dpr, spec }) {
   }
   return { scene, camera, update, resize, out,
     launch() { return new Promise(res => { T = 0; done = res; }); },
-    reset() { T = -1; ry = 0; thrust = 0; done = null; for (const p of parts) p.life = 0; arms.forEach(a => { a.rotation.y = -1.2; }); first = true; },
+    reset() { T = -1; ry = 0; thrust = 0; done = null; for (const p of parts) p.life = 0; kl.fill(0); arms.forEach(a => { a.rotation.y = -1.2; }); first = true; },
     snap() { first = true; },
-    setDpr(v) { stars.material.uniforms.pr.value = v; farLights.material.uniforms.pr.value = v; smokeMat.uniforms.px.value = H * v / (2 * TANH); },
-    warm() { [...plumes, ...glows, burn, rocket, planet, birds, ...searches].forEach(o => { o.visible = true; }); renderer.compile(scene, camera); } };
+    setDpr(v) { stars.material.uniforms.pr.value = v; farLights.material.uniforms.pr.value = v; smokeMat.uniforms.px.value = sparkMat.uniforms.px.value = H * v / (2 * TANH); },
+    warm() { [...plumes, ...glows, burn, rocket, planet, birds, sparks, ...searches].forEach(o => { o.visible = true; }); renderer.compile(scene, camera); } };
 }

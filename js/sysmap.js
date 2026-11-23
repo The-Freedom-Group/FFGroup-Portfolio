@@ -3,8 +3,8 @@
    - the opening is pulled away: the whole first screen (the mark, the headline, the three figures) is one plane in the
      world; it tips back and shrinks to a point where the mark's orbit was, the figures flying off it as it goes;
    - a nova at that point, and out of it Freedom Group Enterprise, small, low in the middle of the screen;
-   - then one beat at a time: the five orbit rings draw themselves, the planet rises to the top centre, the heading and
-     the four figures arrive, and each company comes in turn: its lane from Enterprise, its world and its year, its cards;
+   - then one beat at a time: the planet rises to the top centre, the heading and the four figures arrive, and each
+     company comes in turn: its lane from Enterprise, its world with its orbit ring growing out of it, its year, its cards;
    - the whole map holds, then the dive at Freedom Global begins.
    This module keeps the timeline and everything written on the page; the world (w-orbit.js) draws what it is told and
    says where things ended up. Each company's world stands in the place the page's layout gives it (.slot). */
@@ -153,7 +153,8 @@ export function initSystem({ byId, onStep }) {
     S.bh = smooth(clamp(A.x / A.len)); S.nova = clamp(nx / NOVA); S.born = ease5(clamp((nx - NOVA) / (1 - NOVA)));
     beatLen = Math.max(0.05, (B.len - HOLD - DIVE_LEAD) / (plan.total - 1));
     const bx = 1 + B.x / beatLen, bv = n => n <= 0 ? S.born : ease5(clamp((bx - n - 0.08) / 0.84));
-    for (let k = 0; k < 5; k++) S.ring[k] = bv(1 + k);
+    /* each ring manifests with its own company's world: it grows out of the world both ways round as the world arrives */
+    ['global', 'facilities', 'distribution', 'future29', 'future30'].forEach((co, k) => { S.ring[k] = smooth(clamp((bx - plan.fams[co].world + 0.02) / 1.15)); });
     S.pose = smooth(clamp((bx - 1) / 5));
     for (const co in plan.fams) { const f = plan.fams[co], l = bv(f.lane), w = bv(f.world), c = byCo[co], off = w < 0.5; c.worlds.forEach(id => { S.lane[id] = l; S.world[id] = w; }); if (off !== c.off) { c.off = off; c.node.classList.toggle('off', off); } }   // a company cannot be pressed before it is there
     ['global', 'facilities', 'distribution', 'future29', 'future30'].forEach((co, k) => { S.year[k] = bv(plan.fams[co].world); });

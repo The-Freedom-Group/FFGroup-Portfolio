@@ -90,7 +90,8 @@ export function createOrbit({ renderer, small, dpr, spec }) {
   /* the first screen's plane: it faces the opening's camera, and tips back about the globe as it is pulled away */
   const heroQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(dirHero, V(), V(0, 1, 0))), planeQ = new THREE.Quaternion(), tipQ = new THREE.Quaternion(), leanQ = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), MK.lean), eul = new THREE.Euler();
   const tmp = V(), tmp2 = V(), e1 = V(), right = V(), up = V(), shift = V(), zAxis = V(0, 0, 1), turnQ = new THREE.Quaternion(), qa = { x: 0, y: 0 }, qb = { x: 0, y: 0 };
-  let W = innerWidth, H = innerHeight, snap = true, novaPrimed = 0, intro = 0, introBodies = 0, sol = null, solKey = '';
+  const keepNow = {};                                                       // the heading's box the rings stay out of, as strong as the heading is there
+  let W = innerWidth, H = innerHeight, snap = true, novaPrimed = 0, intro = 0, introBodies = 0, sol = null, solKey = '', swirlT = 0;
   const out = { worlds: {}, years: [], hero: new Array(16).fill(0), heroOk: false, dive: 0, focus: 0, lens: { u: 0.5, v: 0.5, r: 0.1, k: 0 }, hole: { x: 0, y: 0, r: 0 } };
   ids.forEach(id => { out.worlds[id] = { x: 0, y: 0, r: 0, a: 0 }; }); YEARS.forEach(() => out.years.push({ x: 0, y: 0, a: 0 }));
 
@@ -100,7 +101,7 @@ export function createOrbit({ renderer, small, dpr, spec }) {
   /* the system, worked out for the places the page gives (again only when they change) */
   function solve(Y) {
     const q = Y.slots; let key = W + '|' + H; for (const k in q) key += '|' + q[k].x.toFixed(1) + ',' + q[k].y.toFixed(1) + ',' + q[k].r.toFixed(1);
-    if (key !== solKey) { solKey = key; sol = solveSystem(q, R, H / (2 * TANH), radii); sys.rings.forEach((r, i) => { const u = r.material.uniforms; u.centre.value.set(0, 0, sol.rings[i].c); u.R.value = sol.rings[i].r; u.dots.value = Math.max(40, Math.round(Math.PI * 2 * sol.rings[i].r * (H / (2 * TANH)) / sol.dist / (i < 3 ? 9 : 12))); }); }
+    if (key !== solKey) { solKey = key; sol = solveSystem(q, R, H / (2 * TANH), radii); sys.rings.forEach((r, i) => { const u = r.material.uniforms; u.centre.value.set(0, 0, sol.rings[i].c); u.R.value = sol.rings[i].r; u.from.value = (Math.atan2(sol.rings[i].ax, sol.rings[i].c - sol.rings[i].az) / (Math.PI * 2) + 1) % 1; u.dots.value = Math.max(40, Math.round(Math.PI * 2 * sol.rings[i].r * (H / (2 * TANH)) / sol.dist / (i < 3 ? 9 : 12))); }); }
     return sol;
   }
 
@@ -173,7 +174,7 @@ export function createOrbit({ renderer, small, dpr, spec }) {
     if (rig.visible) {
       rig.quaternion.copy(heroQ).multiply(leanQ).multiply(turnQ.setFromAxisAngle(zAxis, ringTurn));
       rig.position.copy(shift); rig.scale.setScalar(MK.a * Y.markW * kpx0 * ringS);
-      ringMat.uniforms.k.value = rigK; ringMat.uniforms.charge.value = Math.min(1.6, bh * bh + rc * 0.7); wellMat.uniforms.k.value = Math.min(1, bh * 1.5) * rigK; well.visible = bh > 0.004; ring.geometry.setDrawRange(0, Math.floor(RING_N * clamp(intro) / 3) * 3);
+      ringMat.uniforms.k.value = rigK; ringMat.uniforms.charge.value = Math.min(1.6, bh * bh + rc * 0.7); wellMat.uniforms.k.value = 0; well.visible = false;                 // the hole is drawn by the lens now (post.js) ring.geometry.setDrawRange(0, Math.floor(RING_N * clamp(intro) / 3) * 3);
       /* the three bodies leave the ring one after another and wind in to the middle, faster as they go */
       bodies.forEach((b, i) => { const u = b.userData, pb = clamp((bh - 0.06 - i * 0.07) / 0.62), f2 = pb * pb, th = (u.at + Math.sin(time * (0.21 + i * 0.07) + i * 2.1) * 1.3 - bh * (60 + i * 30) - f2 * 220) * DEG, rr = 1 - f2;
         b.position.set(Math.cos(th) * rr, -Math.sin(th) * KY * rr, 0); const kk = clamp(introBodies * 3 - i) * rigK * (1 - f2); b.scale.setScalar(u.k * Math.max(0.0001, ease(kk)) / Math.max(0.05, ringS)); b.visible = kk > 0.002; b.w.update(dt, time); });
@@ -188,6 +189,8 @@ export function createOrbit({ renderer, small, dpr, spec }) {
       const ra = Math.hypot(qa.x - o.x, qa.y - o.y), rb = Math.hypot(qb.x - o.x, qb.y - o.y); o.r = ra;
       out.lens.u = o.x / W; out.lens.v = 1 - o.y / H; out.lens.r = Math.max(2, ra) / H; out.lens.e = clamp(rb / Math.max(1, ra), 0.05, 1); out.lens.a = Math.atan2(-(qa.y - o.y), qa.x - o.x);
       out.lens.k = smooth(span(bh, 0.06, 0.46)) * (1 - span(bh, 0.95, 1));
+      out.lens.h = smooth(span(bh, 0.08, 0.5));                           /* the black hole opens in the middle as the ring charges */
+      swirlT += dt * (0.6 + 2.6 * bh * bh); out.lens.t = swirlT;          /* the whirlpool turns faster the further it has fed */
       out.lens.z = camera.position.distanceTo(rig.position) + rig.scale.x * 1.4;   /* everything nearer than this is the mark (the globe, the bodies, the ring): kept whole by the lens */
     }
     out.heroOk = false;                                                   // the first screen's own sheet no longer moves: its parts fall in one by one (sysmap.js)
@@ -199,7 +202,7 @@ export function createOrbit({ renderer, small, dpr, spec }) {
     space.fine.visible = false; space.dust.visible = true;
 
     /* the system's own drawing: rings, lanes, year marks, the nova */
-    const pr = sys.frame(time, showSys ? Y.keep : null, H), sysK = mode === 'orbit' ? 1 - span(dive, 0.02, 0.3) : 0, e0 = out.worlds.enterprise;
+    const pr = sys.frame(time, showSys && Y.keep ? Object.assign(keepNow, Y.keep, { k: Y.map * (1 - span(dive, 0, 0.05)) }) : null, H), sysK = mode === 'orbit' ? 1 - span(dive, 0.02, 0.3) : 0, e0 = out.worlds.enterprise;
     project(ent.group.position, e0); e0.r = R * ent.size * focal / Math.max(1, tmp2.copy(ent.group.position).sub(camera.position).dot(tmp.copy(cur.dir).negate())); e0.a = 1;
     sys.rings.forEach((r, i) => { const u = r.material.uniforms, lt = lit && Object.keys(SYS_WORLDS).some(id => SYS_WORLDS[id].ring === i && lit.includes(id)); u.draw.value = showSys ? Y.ring[i] : 0; u.k.value = sysK * (i < 3 ? (i === 0 ? 0.9 : 0.72) : 0.5) * (lit && !lt && !lit.includes('enterprise') ? 0.55 : 1) * (lt ? 1.3 : 1); r.visible = u.k.value > 0.004 && u.draw.value > 0.001; });
     let anyLane = false;
