@@ -83,21 +83,15 @@ float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx 
 float pn(vec2 p, float P){ vec2 i = floor(p), r = fract(p), u = r * r * (3.0 - 2.0 * r); float x0 = mod(i.x, P), x1 = mod(i.x + 1.0, P);
   return mix(mix(hash(vec2(x0, i.y)), hash(vec2(x1, i.y)), u.x), mix(hash(vec2(x0, i.y + 1.0)), hash(vec2(x1, i.y + 1.0)), u.x), u.y); }
 float pfbm(vec2 p, float P){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * pn(p, P); p = p * 2.0 + vec2(0.0, 7.31); P *= 2.0; a *= 0.5; } return s; }
-/* the whirlpool's gas at one moment of its loop: dragged round faster the nearer the middle (rin: the disc's inner edge), and
-   drawn down into it; tau runs 0 to 2.6 seconds and the loop is crossfaded, so it never winds itself up into a smear */
-float gas(float th, float lr, float f, float rin, float tau){ float om = 1.25 * pow(clamp(rin / f, 0.05, 1.0), 1.5);
-  return pfbm(vec2((th + 2.1 * lr + tau * om) * 0.95493, lr * 3.6 + tau * 1.1), 6.0); }
 void main(){
   vec2 c = vUv - 0.5; vec2 cq = c * vec2(aspect, 1.0); float r2 = dot(cq, cq);
   vec2 uv = vUv + c * warp * r2 * 0.6;                                  // a little barrel warp in the rush of a jump
   /* THE WARP IS A BLACK HOLE IN THE MARK'S RING, fed like a whirlpool. Worked out two ways at once:
-     - on the screen, round the ring's middle (ds, in the ring's long half axes): the hole is a sphere, so its shadow and
-       the thin photon ring at its edge are true circles. The sky behind is lensed round it (each ray is bent by rE*rE/ds,
-       so the stars straight behind become a ring) and dragged round it, most near the edge;
-     - in the ring's own plane (q, where the ring is the unit circle): the whirlpool. Pink gas winds round in arms, faster
-       the nearer the middle, hottest (white) at its inner edge and deep magenta out at the ring, and is drawn down into the
-       hole. The near half of it passes in front of the shadow; the far half is hidden behind it and bent up over the top
-       as a thin arc, as light from behind a black hole is.
+     - on the screen, round the ring's middle (ds, in the ring's long half axes): the hole is a sphere, so its shadow is a
+       true circle, dark deepening to black with no line drawn round it. The sky behind is lensed round it (each ray is
+       bent by rE*rE/ds, so the stars straight behind become a ring) and dragged round it, most near the edge;
+     - in the ring's own plane (q, where the ring is the unit circle): the whirlpool, pink water spiralling in and pouring
+       away into the dark. The near half of it passes in front of the shadow; the far half goes behind it.
      The ring itself and the worlds are not bent (see the solid test below); they are swallowed whole at the shadow's edge. */
   float hole = 1.0, shade = 0.0; vec3 emis = vec3(0.0); vec2 uvB = uv;    // uvB: where the glow is read (never bent: it belongs to the things, not the sky)
   if (lensK > 0.001) {
@@ -115,29 +109,33 @@ void main(){
     uv = lensC + dr * src * Rr / vec2(aspect, 1.0);
     float dimIn = 1.0 - lensK * 0.45 * (1.0 - smoothstep(0.45, 1.0, f)), dimOut = 1.0 - lensK * 0.42 * smoothstep(1.15, 2.8, f);
     hole = dimIn * dimOut;
-    shade = lensH > 0.002 ? (1.0 - smoothstep(rh * 0.93, rh * 1.01, ds)) * min(1.0, lensK * 2.0) : 0.0;
-    /* the whirlpool */
-    float rin = rh * 1.55 + 0.025, th = atan(q.y, q.x), lr = log(f);
-    float prof = smoothstep(rin * 0.86, rin * 1.18, f) * (1.0 - smoothstep(0.72, 1.0, f));
-    if (prof > 0.001 || ds < rh * 1.9) {
-      float ph = fract(lensT / 2.6), wA = 1.0 - abs(2.0 * ph - 1.0);
-      float g = mix(gas(th, lr, f, rin, fract(ph + 0.5) * 2.6), gas(th, lr, f, rin, ph * 2.6), wA);
-      float arms = pow(0.5 + 0.5 * cos(3.0 * (th + 2.1 * lr) + lensT * 1.15), 2.5);
-      float hot = clamp(rin * 1.15 / f, 0.0, 1.0);
-      /* fine filaments wound tight along the spiral, their phase stirred by the gas, like the lines on water going down a drain */
-      float lines = pow(0.5 + 0.5 * cos(th * 14.0 + lr * 34.0 + lensT * 2.4 + g * 7.0), 5.0);
-      float dens = smoothstep(0.26, 0.82, g) * (0.4 + 0.6 * arms) * (0.55 + 0.75 * lines);
-      vec3 tone = mix(vec3(0.3, 0.01, 0.14), vec3(1.0, 0.11, 0.48), smoothstep(0.16, 0.6, hot));
-      tone = mix(tone, vec3(1.0, 0.8, 0.92), smoothstep(0.82, 1.0, hot));
-      float beam = 1.0 + 0.55 * dot(dn, vec2(-0.8, 0.6));                            // the side coming toward us is brighter
-      float far = smoothstep(-0.15, 0.15, q.y);                                        // the half of the disc behind the hole
-      float disc = dens * prof * (0.16 + 1.7 * hot * hot * hot) * beam * (1.0 - far * shade);
-      emis += tone * disc * lensK * 1.5;
-      /* the photon ring, hair thin and bright, with a soft breath round it; and the far disc bent up over the top */
-      float pr = ds - rh * 1.05;
-      emis += vec3(1.0, 0.8, 0.92) * (exp(-pr * pr / pow(rh * 0.03 + 0.0015, 2.0)) * 2.6 + exp(-pr * pr / pow(rh * 0.2, 2.0)) * 0.3) * beam * lensK * step(0.002, lensH);
-      float ar = ds - rh * 1.24, top = smoothstep(-0.25, 0.7, dot(dn, ay));
-      emis += vec3(1.0, 0.36, 0.66) * exp(-ar * ar / pow(rh * 0.11, 2.0)) * top * (0.35 + 0.9 * g) * beam * lensK * 0.9 * step(0.002, lensH);
+    /* the throat: dark deepening smoothly to black, with no edge drawn round it */
+    shade = lensH > 0.002 ? (1.0 - smoothstep(rh * 0.7, rh * 1.08, ds)) * min(1.0, lensK * 2.0) : 0.0;
+    /* the whirlpool: pink water going down a drain. One spiral, turned as a whole (a log spiral turned is a log spiral drawn
+       inward, so every line flows in toward the hole and nothing winds itself up into a smear): three broad arms, fine
+       streamlines along them, a slow grain carried with them. Deep magenta in the gaps, the brand pink on the arms, a paler
+       pink where they crowd in near the hole; never white. It thins out toward the ring and pours away into the dark */
+    float th = atan(q.y, q.x), lr = log(f);
+    float prof = smoothstep(rh * 0.96, rh * 1.32 + 0.03, ds) * smoothstep(0.0, 0.1, f) * (1.0 - smoothstep(0.6, 1.0, f));
+    if (prof > 0.001) {
+      const float K = 2.3;                                                             // how tightly the arms wind
+      float s = th + K * lr + lensT * 0.85;                                            // the spiral's own angle
+      vec2 pq = fwidth(q); float pxq = max(pq.x, pq.y) + 1e-6, grad = sqrt(1.0 + K * K) / f;   // a pixel in the ring's plane, and how fast s changes there
+      float n = pfbm(vec2(s * 1.27324, lr * 2.4 + lensT * 0.3), 8.0);                  // the grain: wraps once round, drifts in
+      float arms = 0.5 + 0.5 * cos(3.0 * s + n * 2.4); arms = arms * arms * (3.0 - 2.0 * arms);
+      arms = mix(0.5, arms, smoothstep(2.0, 6.0, 6.2832 / (3.0 * grad * pxq)));
+      /* the streaks: each its own brightness along its length, some bright, some faint, some broken, as on moving water */
+      float streak = 0.25 + 1.25 * smoothstep(0.3, 0.8, pn(vec2(s * 4.7746, lr * 3.2 + lensT * 0.45), 30.0));
+      float lines = pow(0.5 + 0.5 * cos(30.0 * s + n * 9.0), 4.0) * 1.7 * streak;
+      lines = mix(0.47, lines, smoothstep(2.5, 6.0, 6.2832 / (30.0 * grad * pxq)));     // too fine to draw cleanly: their average instead
+      float heat = pow(clamp(1.0 - f, 0.0, 1.0), 2.2);
+      float lum = ((0.1 + 0.9 * arms) * (0.35 + 0.8 * lines) * (0.6 + 0.6 * n) + 0.07 + 0.08 * n) * prof * (0.16 + 1.7 * heat);   // and a faint haze between the arms
+      lum = lum / (1.0 + 0.55 * lum);                                                  // a soft ceiling: bright pink, never blown to white
+      vec3 tone = mix(vec3(0.18, 0.0, 0.085), vec3(1.0, 0.11, 0.48), smoothstep(0.06, 0.45, lum));
+      tone = mix(tone, vec3(1.0, 0.34, 0.66), smoothstep(0.55, 0.95, lum) * 0.75);
+      float beam = 1.0 + 0.3 * dot(dn, vec2(-0.8, 0.6));                              // the side turning toward us a little brighter
+      float far = smoothstep(-0.15, 0.15, q.y);                                        // the half behind the hole goes behind it
+      emis += tone * lum * beam * (1.0 - far * shade) * lensK * 1.15;
     }
     /* the light is bent, the things are not: a world (or the ring) drawn here is shown whole where it is, and goes dark only
        as it crosses the shadow's edge, so the globe and the three bodies are seen falling in complete and being swallowed.
