@@ -413,7 +413,7 @@ html.no-gl .mark-flat{display:block}
 @media (max-width:1099.98px),(max-height:559.98px){
   /* the worlds stand between the heading (--mt, measured) and the room kept for the card and the note (--mb); their
      heights are set so the five rings through them stand evenly apart, as on the wide map */
-  html.gl .sys-board{container-type:size;--mb:308px;--mh:max(190px,calc(100cqh - var(--mt,24cqh) - var(--mb)))}
+  html.gl .sys-board{container-type:size;--mb:272px;--mh:max(190px,calc(100cqh - var(--mt,24cqh) - var(--mb)))}
   html.gl .for-wide{display:none}
   html.gl .for-small{display:inline}
   html.gl .sys-head{position:absolute;left:var(--gut);right:var(--gut);top:calc(var(--nav) + 4px)}

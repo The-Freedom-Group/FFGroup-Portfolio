@@ -14,11 +14,11 @@ One page that tells the investment story from top to bottom:
 | 04 | The market | Three nested markets, one year at a time. |
 | 05 | The expansion map | The globe, nine territories and their routes home to Bury. |
 | 06 | The growth plan | Eight channels, 2026 to 2031: stacked, grouped or share; a year breakdown; the data table. |
-| 07 | The 2036 horizon | The line to £100.59m, the 2036 mix, how the mix shifts, what the ambition assumes. |
+| 07 | The 2036 horizon | The line to £100.59m (it holds on the screen while the rocket draws it a year at a time, with the year's figure written large), the 2036 mix, how the mix shifts, what the ambition assumes. |
 | 08 | The team | Headcount; the staff chart three ways (spider diagram, matrix, by employment type) with a filter by division; anyone in full; the roles opening next. |
 | 09 | The raise | What capital unlocks, climbing through cloud at dusk. |
-| 10 | Beyond | What Freedom Global creates, the flywheel, the three scenarios. |
-| 11 | Liftoff | The launch pad at night: the rocket comes down and stands. Press for liftoff and the page burns back to the top. |
+| 10 | Beyond | What Freedom Global creates, the flywheel (six stars on a ring: the rocket rides once round, each star growing and glowing as it is reached, a pink line drawn behind it until the ring is whole), the three scenarios. |
+| 11 | Liftoff | The launch pad at night, Freedom Fire's headquarters (Unit 19) standing beside it: the rocket comes down and stands. Press for liftoff and the page burns back to the top. |
 
 ## Changing a figure, a chapter or a person
 
@@ -28,7 +28,9 @@ it there and every chart, counter and table follows. The rest of the words (head
 notes, the raise, the scenarios) are plain HTML in `index.html`.
 
 Journey photographs live in `journey-photos/` (every one is 0.86 wide to 1 tall); team portraits in `assets/people/`,
-matched to names in `js/crew.js`.
+matched to names in `js/crew.js`. Every portrait is 540 by 720, cut out of the person's own photograph and set on the same
+studio grey with the eyes on the same line and every head the same size, so one crop serves them all: a new one has to
+be made the same way. Chart colours are in `js/charts.js` (`CHANNELS`): eight solid colours, checked pair by pair.
 
 ## How it is built
 
@@ -47,7 +49,8 @@ No build step and no dependencies to install: plain HTML, CSS and JavaScript mod
 - `js/world.js` · the renderer and the film finish; `js/w-orbit.js` (mark, system, night sky), `js/w-system.js`
   (the system's rings, lanes and nova, and the sums that put each world on its ring where the page has room for it),
   `js/w-clouds.js` (the cloud on the way down and the way up), `js/w-pad.js` (the evening sky behind the last three
-  parts, the launch pad, the rocket's arrival and the burn).
+  parts, the launch pad, the rocket's arrival and the burn), `js/w-hq.js` (Freedom Fire's headquarters beside the pad: Unit 19
+  at night, with the company's own mark on its sign).
 - `js/courier.js` · the one rocket. Its drawing (the launch rocket in two dimensions: also the handle on the progress
   rail and the rocket that leads the two chart lines), and the courier that flies the story on a layer of its own, from
   its launch out of Enterprise to the top of the screen over the pad, where the launch rocket comes down in its place.

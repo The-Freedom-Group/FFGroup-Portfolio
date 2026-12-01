@@ -193,7 +193,7 @@ export function createGlobe({ renderer, small, grade }) {
 
     /* the timeline */
     const night = span(pe, A - 0.16, A - 0.04), dusk = span(pe, A - 0.13, A + 0.005);
-    const cardsOut = 1 - span(pe, B + 0.005, B + 0.06), body = 1 - span(pe, B + 0.02, B + 0.085);
+    const cardsOut = 1 - span(pe, B + 0.005, B + 0.045), away = span(pe, B + 0.02, B + 0.078), body = 1 - span(pe, B + 0.04, B + 0.078);      // the cards go, then the globe itself falls away into the sky, smaller and smaller, and is gone (it is never left standing as a bare circle)
     const ringOut = span(pe, B + 0.06, 1 + 0.42 / len), rise = smooth(clamp(1 + pe * len));
 
     /* the sheet: porcelain, darkening as the screen should see it, then clearing to the sky behind */
@@ -205,7 +205,7 @@ export function createGlobe({ renderer, small, grade }) {
 
     /* where the globe stands: fixed to the stage, so it rises with the page on the way in and leaves with it on the way out */
     const stageTop = M.x < 0 ? -M.x * H : M.x > len ? -(M.x - len) * H : 0;
-    const rpx = Math.max(24, g.r * lerp(0.84, 1, rise)), cx = g.cx, cy = g.cy + stageTop;
+    const rpx = Math.max(8, g.r * lerp(0.84, 1, rise) * (1 - 0.86 * away * away)), cx = g.cx, cy = g.cy + stageTop;
     const t = rpx * 2 * TANH / H, dist = 1 / Math.sin(Math.atan(t));
     camera.position.set(0, 0, dist); camera.lookAt(0, 0, 0); camera.setViewOffset(W, H, W / 2 - cx, H / 2 - cy, W, H); camera.updateMatrixWorld();
     rimU.limb.value = 1 / Math.sqrt(1 - 1 / (dist * dist));
@@ -217,7 +217,7 @@ export function createGlobe({ renderer, small, grade }) {
 
     /* day into night, and the way out: the glass, its rim and its glow fade together, so no empty circle is ever left behind */
     globeU.dusk.value = dusk; globeU.body.value = body; ball.visible = body > 0.003;
-    rimU.night.value = dusk; rimU.glow.value = body * lerp(0.7, 1, rise); rimU.line.value = 1 - span(pe, B + 0.012, B + 0.055);   /* (the rim's line a little ahead of the glass, so the last thing seen is never a bare circle) */ rimU.grow.value = 1; rimU.thin.value = 1;
+    rimU.night.value = dusk; rimU.glow.value = body * lerp(0.7, 1, rise); rimU.line.value = body;   /* (rim and glass together, quickly: neither is ever left on its own as a bare circle) */ rimU.grow.value = 1; rimU.thin.value = 1;
     rimU.reach.value = Math.max(1.7, rimU.limb.value * rimU.grow.value * 1.08); rim.visible = rimU.line.value > 0.003 || rimU.glow.value > 0.003;
     tip.updateMatrixWorld(true);
 

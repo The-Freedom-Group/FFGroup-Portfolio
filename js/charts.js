@@ -350,7 +350,7 @@ function trajectory(DATA) {
     const marks = D.map((d, i) => {
       const g = svg('g', { class: 'pt ' + d.kind, tabindex: 0, role: 'img', 'aria-label': d.year + ': ' + fmtCompact(d.value) + ' ' + d.kind + (d.note ? '. ' + d.note : '') }, s);
       svg('circle', { r: 16, fill: 'transparent' }, g); svg('circle', { r: i === n - 1 ? 7 : 5.5, class: 'dot' }, g);
-      if (named.includes(d.year) && !(small && i === iA)) svg('text', { x: i === iA ? 0 : -12, y: i === iA ? -16 : -10, 'text-anchor': i === iA ? 'middle' : 'end', class: 'val' }, g, fmtCompact(d.value));
+      if (named.includes(d.year) && !(small && (i === iA || i === n - 1))) svg('text', { x: i === iA ? 0 : -12, y: i === iA ? -16 : -10, 'text-anchor': i === iA ? 'middle' : 'end', class: 'val' }, g, fmtCompact(d.value));
       g.addEventListener('focus', () => at(i)); g.addEventListener('blur', off); return g;
     });
     function at(i, e) {
