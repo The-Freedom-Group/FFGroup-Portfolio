@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { mapTex, softDisc, makeWorld } from './planets.js';
 import { WORLDS } from './worlds.js';
 import { GLSL_NOISE } from './util.js';
+import { createHQ } from './w-hq.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -43,6 +44,8 @@ const PLANET_LON = 8;                                            // the longitud
 const PLANET_SUN = [-0.62, 0.42, 0.55];
 /* where the camera stands, and what it looks at, at the pad: as the view comes down, and once it has closed in */
 const CAM_FAR = [V(-70, 13, 236), V(6, 31, 0)], CAM_NEAR = [V(-22, 4.2, 82), V(3, 26.5, 0)];
+/* where the headquarters stands (x, z) and which way its front faces: beyond the apron, to the right of the rocket, turned to the camera */
+const HQ_AT = [37, -30, -0.45];
 /* the Milky Way runs along the great circle through these two points (low beside the tower, high over the rocket), its
    bright core rising here */
 const MW_A = [2, 0], MW_B = [27, 42], MW_CORE = [7, 9];
@@ -288,6 +291,8 @@ export function createPad({ renderer, small, dpr, spec }) {
     /* the spill of each floodlight on the ground round its mast, and its long reflection in the damp (not on a phone) */
     if (!small) { const p = new THREE.PointLight(c, [520, 320, 480][i], 0, 2); p.position.set(x, y + 0.2, z); scene.add(p); }
     return l; });
+  /* Freedom Fire's headquarters, small, standing back beyond the apron on the far side from the words: where all this began */
+  const hq = createHQ({ small }); hq.group.position.set(HQ_AT[0], 0, HQ_AT[1]); hq.group.rotation.y = HQ_AT[2]; scene.add(hq.group);
   /* the pad's own lights, from high on the far mast, down onto the apron round the mount */
   const padLight = new THREE.SpotLight(0xfff0e6, 1.1, 0, 0.55, 0.85, 0); padLight.position.set(30, 70, 46); padLight.target.position.set(0, 0, -6); scene.add(padLight, padLight.target);
   scene.add(new THREE.HemisphereLight(0x2c3552, 0x060607, 0.42)); const planetLight = new THREE.DirectionalLight(0xe8c6e6, 0.28); planetLight.position.set(0.4, 0.4, -0.8).normalize(); scene.add(planetLight);   // the planet's light, faintly pink
