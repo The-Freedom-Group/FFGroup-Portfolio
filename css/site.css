@@ -1744,7 +1744,7 @@ html.booting #nav,html.booting #rail{opacity:0;pointer-events:none}
    carbon so it holds on carbon, and the ring welds, which the rail leaves off (at its size they would only be noise). */
 .rk-c{stroke:rgba(244,241,235,.3);stroke-width:1px;vector-effect:non-scaling-stroke;paint-order:stroke}
 .rk-k{fill:none;stroke:#101010;stroke-opacity:.62;stroke-width:2px;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.rk-d{fill:none;stroke:#101010;stroke-opacity:.11;stroke-width:.75px;vector-effect:non-scaling-stroke}
+.rk-d{fill:none;stroke:#101010;stroke-opacity:.09;stroke-width:.75px;vector-effect:non-scaling-stroke}
 .rk-g{fill:none;stroke:#101010;stroke-opacity:.5;stroke-width:.5px;vector-effect:non-scaling-stroke}   /* the grid fin's blades */
 #rail .rk-d,#rail .rk-xd,#rail .rk-g,#rail .rk-gl{display:none}
 /* (the flames flicker in the frames they are drawn in: courier.js and sysmap.js lengthen them a touch each frame they move, so a still page paints nothing) */
@@ -1756,7 +1756,8 @@ html.booting #nav,html.booting #rail{opacity:0;pointer-events:none}
 html.booting #courier{opacity:0}
 #courier .cr{position:absolute;left:0;top:0;width:0;height:0;visibility:hidden;will-change:transform,opacity}
 #courier svg{position:absolute;left:-12.8px;top:-50px;width:25.6px;height:100px;max-width:none;overflow:visible}
+#courier svg.cr-trail{left:0;top:0;width:100%;height:100%;visibility:hidden}
 #courier .rk-k{stroke-width:3.2px}
-#courier .rk-x{opacity:1;transform:scaleY(var(--f,.5));transition:none}
+#courier .rk-x{opacity:1;transform:scaleY(var(--f,.6));transition:none}
 #courier .rk-t{opacity:calc((var(--f,.5) - .72) * 1.5)}
 @media print{#courier{display:none}}

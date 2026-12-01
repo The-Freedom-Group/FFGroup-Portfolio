@@ -13,6 +13,7 @@
    the line drawn behind it; and as the view comes down to
    the launch pad it climbs out through the top of the screen on the very line the launch rocket then comes down.
    Between two of those it waits in a margin, never over the words. On a phone it flies the two lines only.
+   Behind it, while the page is moving, it leaves a soft trail along the way it has just come.
    The scroll owns the flight: where the rocket is, which way its nose points (the way it is going, so on the way back
    up the page it rolls round to face up it), how it leans into a turn and how long it burns are all read off one route
    at the scroll. Only the half turn when the scroll changes direction is eased in time; the rest stops when the page
@@ -32,8 +33,8 @@ import { $, $$, el, svg, clamp, lerp, smooth, span, STILL } from './kit.js';
    stand close to the core. The ring welds are hair lines (left off on the rail, where they would only be noise). The
    flame is four layers to an engine, deep magenta, pink, a paler pink and the white-hot core, with shock diamonds down
    each, a glow under the engines and a soft trail beyond. */
-export const ART = { w: 12.8, len: 48, tail: 16.4 };
-const CR = 2.5, BC = 4.1, BR = 1.38, CN = 11.4, PN = 4.7, BT = 21.4, BN = 25.4, NOZ = 47.3;   // the core's half-width; where each booster stands, its half-width; where the noses end and their pink; where the flames start
+export const ART = { w: 12.8, len: 48, tail: 20.6 };
+const CR = 2.5, BC = 4.1, BR = 1.38, CN = 11.4, PN = 6.3, BT = 21.4, BN = 25.4, NOZ = 47.3;   // the core's half-width; where each booster stands, its half-width; where the noses end and their pink; where the flames start
 const n2 = v => Math.round(v * 100) / 100;
 const pathOf = pts => pts.map((p, i) => (i ? 'L' : 'M') + n2(p[0]) + ' ' + n2(p[1])).join('') + 'Z';
 /* a closed shape from its right-hand edge, top to bottom, and that edge's mirror about cx */
@@ -47,10 +48,10 @@ const nose = (cx, r, y0, y1, to = y1) => { const L = y1 - y0, rho = (r * r + L *
 const bell = (cx, tw, lw) => `M${n2(cx - tw)} 46.3C${n2(cx - tw)} 47 ${n2(cx - lw * 0.86)} 47.4 ${n2(cx - lw)} 48H${n2(cx + lw)}C${n2(cx + lw * 0.86)} 47.4 ${n2(cx + tw)} 47 ${n2(cx + tw)} 46.3Z`;
 const lick = (cx, hw, y1) => { const y0 = NOZ, a = y0 + (y1 - y0) * 0.28, b = y0 + (y1 - y0) * 0.68;
   return `M${n2(cx - hw)} ${y0}C${n2(cx - hw * 1.22)} ${n2(a)} ${n2(cx - hw * 0.42)} ${n2(b)} ${n2(cx)} ${n2(y1)}C${n2(cx + hw * 0.42)} ${n2(b)} ${n2(cx + hw * 1.22)} ${n2(a)} ${n2(cx + hw)} ${y0}Z`; };
-const SEAMS = [15, 17.6, 20.1, 25.3, 27.9, 30.4, 33, 35.6, 38.2, 40.7], BSEAMS = [26.1, 28.7, 33.9, 36.4, 39, 41.6];   // the ring welds, where the 3D skin has them
+const SEAMS = [17.6, 27.9, 35.6], BSEAMS = [36.4];   // a few of the ring welds only: at the size it flies, every one of them made it a striped stick
 /* one booster (s: 1 the right, -1 the left), mirrored point by point so the light stays on the left of both */
 const side = s => { const m = pts => pts.map(([x, y]) => [s * x, y]), cx = s * BC, edge = [...nose(BC, BR, BT, BN), [BC + BR, 44.2]];
-  return { body: shape(cx, m(edge)), keel: shape(cx, m([...edge, [BC + 1.5, 46.5]])), nose: shape(cx, m(nose(BC, BR, BT, BN))), band: box(cx - BR, 29.9, 2 * BR, 0.9),
+  return { body: shape(cx, m(edge)), keel: shape(cx, m([...edge, [BC + 1.5, 46.5]])), nose: shape(cx, m(nose(BC, BR, BT, BN))), band: box(cx - BR, 29.6, 2 * BR, 1.5),
     skirt: shape(cx, m([[BC + BR, 44.2], [BC + 1.5, 46.5]])), pod: box(s > 0 ? 2.4 : -2.82, 28.1, 0.42, 0.42), seams: BSEAMS.map(y => `M${n2(cx - BR)} ${y}h${2 * BR}`).join(''),
     fin: pathOf([[4.85, 40.8], [6.3, 43.9], [6.3, 46.3], [4.85, 46.5]].map(([x, y]) => [s * x, y])) }; };   // its fin, turned out from the core: part of it seen across the booster's face
 const SIDES = [side(-1), side(1)], CORE_EDGE = [...nose(0, CR, 0, CN), [CR, 43.4]], B_EDGE = [...nose(BC, BR, BT, BN), [BC + BR, 44.2]];
@@ -64,7 +65,7 @@ const LATTICE = (() => { let d = ''; const hx = 0.6, hy = 0.55, dx = Math.SQRT1_
   return d; })();
 const PARTS = {
   keel: shape(0, [...CORE_EDGE, [2.66, 46.5]]) + SIDES.map(b => b.keel + b.fin).join('') + STUBS,
-  body: shape(0, CORE_EDGE), nose: shape(0, nose(0, CR, 0, CN, PN)), band: box(-CR, 21.8, 2 * CR, 1.5),
+  body: shape(0, CORE_EDGE), nose: shape(0, nose(0, CR, 0, CN, PN)), band: box(-CR, 21.5, 2 * CR, 2.2),
   carbon: box(-CR, 13.4, 2 * CR, 1.2) + shape(0, [[CR, 43.4], [2.66, 46.5]]),
   seams: [11.55, ...SEAMS].map(y => `M${-CR} ${y}h${2 * CR}`).join('') + SIDES.map(b => b.seams).join('') + 'M1.55 15V43.2',   // and the cable raceway down the first stage
   bells: [[-1.15, 0.3, 0.84], [1.15, 0.3, 0.84], [0, 0.32, 0.9], [-BC, 0.26, 0.74], [BC, 0.26, 0.74]].map(e => bell(...e)),   // the core's two back bells, its front one, the boosters'
@@ -73,9 +74,9 @@ const PARTS = {
   rim: [strip(CORE_EDGE, 0, 0, 0.8, 0.98), ...[-1, 1].map(s => strip(B_EDGE, BC, s * BC, 0.78, 0.97))],
   ao: [[box(-CR, 21.4, 0.95, 22), 'al'], [box(CR - 0.95, 21.4, 0.95, 22), 'ar'], [box(BC - BR, BN, 0.6, 44.2 - BN), 'al'], [box(BR - BC - 0.6, BN, 0.6, 44.2 - BN), 'ar']],
   /* the flames: the core's and a booster's: where, then each layer's half-width at the nozzle and its tip (the pink, the paler pink, the white, and the deep magenta round them all) */
-  flames: [[0, 2, 64.4, 1.34, 59.4, 0.8, 54.9, 2.55, 65.2], [BC, 0.8, 57.8, 0.54, 54.3, 0.32, 51.3, 1.05, 59.6]],
-  diamonds: 'M0 52.3l.42.9-.42.9-.42-.9ZM0 55.6l.34.75-.34.75-.34-.75ZM0 58.3l.26.6-.26.6-.26-.6Z' + [-BC, BC].map(x => `M${x} 50.5l.22.5-.22.5-.22-.5Z`).join(''),
-  glow: oval(0, 53.3, 6.6, 6)                                      // the light under the engines (its top is the flame's, so the flame scales from the nozzles still)
+  flames: [[0, 2.1, 68.6, 1.42, 62.4, 0.86, 56.8, 2.7, 69.6], [BC, 0.86, 60.4, 0.58, 56, 0.34, 52.2, 1.12, 62.4]],
+  diamonds: 'M0 52.6l.46 1-.46 1-.46-1ZM0 56.6l.38.85-.38.85-.38-.85ZM0 60.2l.28.66-.28.66-.28-.66Z' + [-BC, BC].map(x => `M${x} 50.5l.22.5-.22.5-.22-.5Z`).join(''),
+  glow: oval(0, 54.3, 7.4, 7)                                      // the light under the engines (its top is the flame's, so the flame scales from the nozzles still)
 };
 /* the paints: [down, stops]. Across a part (lit from the left), or down it, for a bell (bronze at the throat, blue and
    violet down the middle, pale at the lip), for each layer of the flame (fading out to its point) and for the clear
@@ -106,8 +107,8 @@ export function rocketArt(parent, { trail = false } = {}) {
   const part = (d, cls, fill, at = g) => svg('path', { d, class: cls, fill }, at);
   const flame = svg('g', { class: 'rk-x' }, g); part(PARTS.glow, 'rk-gl', url.gl, flame); const lick2 = svg('g', { class: 'rk-xf' }, flame);
   if (trail) {   /* the exhaust beyond the flame, widening and thinning away: three faint layers, one inside another, so its edges are soft */
-    const tf = grad('linearGradient', `rk${n}t`, { gradientUnits: 'userSpaceOnUse', x1: 0, y1: 52, x2: 0, y2: 96 }, [[0, '#ff74b8', 0], [0.12, '#ff74b8', 0.5], [0.5, '#ff74b8', 0.18], [1, '#ff74b8', 0]]);
-    [[1.7, 3.8, 0.3], [1.15, 2.5, 0.38], [0.6, 1.3, 0.5]].forEach(([a, b, o]) => svg('path', { d: `M${-a} 52C${-a * 1.1} 66 ${-b * 0.9} 82 ${-b} 96H${b}C${b * 0.9} 82 ${a * 1.1} 66 ${a} 52Z`, class: 'rk-t', fill: tf, 'fill-opacity': o }, lick2)); }
+    const tf = grad('linearGradient', `rk${n}t`, { gradientUnits: 'userSpaceOnUse', x1: 0, y1: 54, x2: 0, y2: 104 }, [[0, '#ff74b8', 0], [0.12, '#ff74b8', 0.5], [0.5, '#ff74b8', 0.18], [1, '#ff74b8', 0]]);
+    [[1.7, 3.8, 0.34], [1.15, 2.5, 0.44], [0.6, 1.3, 0.56]].forEach(([a, b, o]) => svg('path', { d: `M${-a} 54C${-a * 1.1} 70 ${-b * 0.9} 88 ${-b} 104H${b}C${b * 0.9} 88 ${a * 1.1} 70 ${a} 54Z`, class: 'rk-t', fill: tf, 'fill-opacity': o }, lick2)); }
   [['xu', 7], ['xo', 1], ['xm', 3], ['xi', 5]].forEach(([k, i]) => { const [c, b] = PARTS.flames; part(lick(c[0], c[i], c[i + 1]), 'rk-' + k, url[k], lick2); part(lick(-b[0], b[i], b[i + 1]) + lick(b[0], b[i], b[i + 1]), 'rk-' + k, url[k], lick2); });
   part(PARTS.diamonds, 'rk-xd', '#fff', lick2);
   part(PARTS.keel + PARTS.bells.join(''), 'rk-k', 'none');
@@ -219,6 +220,9 @@ function monotone(xs, ys) {
 export function createCourier({ byId, sys, mapSpan = [0.44, 0.895] }) {
   const layer = el('div', { id: 'courier', 'aria-hidden': 'true' }), ship = el('div.cr'), pic = svg('svg', { viewBox: `${-ART.w / 2} -1 ${ART.w} ${ART.len + 2}`, class: 'rk' }, ship);
   const flameEl = rocketArt(pic, { trail: true }); layer.append(ship); document.body.append(layer); RIDES.live = true;
+  /* the way it has just come: a soft ribbon from its engines, under it (three strokes, the brightest the shortest, so it thins and fades toward its end) */
+  const trailEl = svg('svg', { class: 'cr-trail' }), trailP = [['#ff2d8d', 0.14, 1, 0.2], ['#ff74b8', 0.28, 0.62, 0.11], ['#ffe0ee', 0.62, 0.34, 0.045]].map(([c, o, part, w]) => ({ part, w, last: '', el: svg('path', { fill: 'none', stroke: c, 'stroke-opacity': o, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, trailEl) }));
+  layer.prepend(trailEl);
   const canClip = !!(window.CSS && CSS.supports && CSS.supports('clip-path', 'path(evenodd, "M0 0H1V1Z")'));
   const A = byId.top, B = byId.system, F = byId.focus, J = byId.journey, M = byId.map, R = byId.raise, L = byId.liftoff;
 
@@ -229,7 +233,7 @@ export function createCourier({ byId, sys, mapSpan = [0.44, 0.895] }) {
   /* where a thing is on its scene's stage, whatever the page has moved it by since */
   const box = (e, stage) => { if (!e || !e.offsetParent) return null; let x = 0, y = 0, n = e; while (n && n !== stage) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; } return [x, y, x + e.offsetWidth, y + e.offsetHeight]; };
   const join = (...b) => { b = b.filter(Boolean); return b.length ? [Math.min(...b.map(v => v[0])), Math.min(...b.map(v => v[1])), Math.max(...b.map(v => v[2])), Math.max(...b.map(v => v[3]))] : null; };
-  const room = w => clamp(w * 0.62, 30, 50);                       // how long it may be in a margin this wide
+  const room = w => clamp(w * 0.66, 34, 58);                       // how long it may be in a margin this wide
   /* where a thing is on the page, whatever transform the page has on it for now (a figure still easing up into place) */
   const docBox = e => { if (!e || !e.offsetParent) return null; let x = e.offsetLeft, y = e.offsetTop, n = e.offsetParent; while (n) { x += n.offsetLeft + n.clientLeft; y += n.offsetTop + n.clientTop; n = n.offsetParent; } return [x, y, x + e.offsetWidth, y + e.offsetHeight]; };
   /* and a figure's drawing: where its (0, 0) is on the page, and how many px one of its units is */
@@ -249,7 +253,7 @@ export function createCourier({ byId, sys, mapSpan = [0.44, 0.895] }) {
       lanes[id] = { ok: lf >= 48, x: lf / 2, len: room(lf), rok: lr >= 48, rx: le + lr / 2, rlen: room(lr) }; });
     /* the journey's line */
     const line = $('#jrLine'), j = $('#jr');
-    if (line && j && getComputedStyle(line).display !== 'none') { const r = j.getBoundingClientRect(), x = line.getBoundingClientRect().left + 0.5; jr.ok = x >= 26; jr.x = x; jr.top = r.top + scrollY; jr.bottom = r.bottom + scrollY; jr.shift = Math.min(40, x * 0.5); jr.len = clamp(vh * 0.062, 40, 56); } else jr.ok = false;
+    if (line && j && getComputedStyle(line).display !== 'none') { const r = j.getBoundingClientRect(), x = line.getBoundingClientRect().left + 0.5; jr.ok = x >= 26; jr.x = x; jr.top = r.top + scrollY; jr.bottom = r.bottom + scrollY; jr.shift = Math.min(40, x * 0.5); jr.len = clamp(vh * 0.07, 44, 64); } else jr.ok = false;
     /* the investment focus: the room to the left of its box */
     const fb = $('#focusBox'); fo.left = fb ? (vw - fb.offsetWidth) / 2 : 0; fo.ok = fo.left >= 110;
     /* the raise: its heading, cards and mechanism on their stage */
@@ -275,7 +279,7 @@ export function createCourier({ byId, sys, mapSpan = [0.44, 0.895] }) {
     const cos = ['global', 'facilities', 'distribution', 'future29', 'future30'], keep = [[0, 0, vw, navH], [railX - 6, 0, vw + 9, vh]];
     if (S.wide) {
       const head = box($('#sysHead'), st), stats = box($('#sysStats'), st), fac = fam('facilities'), dis = fam('distribution'); if (!head || !stats || !fac || !dis) return null;
-      const size = clamp(E.r * 1.08, 24, 46), m = size * 0.13 + 5;
+      const size = clamp(E.r * 0.9, 26, 54), m = size * 0.13 + 5;
       keep.push(head, stats, fam('enterprise'), box($('#sysSteps'), st), box($('#sysFoot .fine'), st), ...cos.map(fam), ...cos.map(slot), ...out.years.map((_, k) => label(k)));
       const boxes = keep.filter(Boolean);
       /* one lobe: s is -1 for the left, 1 for the right; over: what is above its sky; under: the company below it;
@@ -368,7 +372,7 @@ export function createCourier({ byId, sys, mapSpan = [0.44, 0.895] }) {
 
   /* the whole flight, from the new planet to liftoff, in story order */
   function lay() {
-    laid = RID.map(id => RIDES[id] && RIDES[id].svg); CL = phone ? 30 : clamp(vw * 0.027, 34, 46); flyP = null;
+    laid = RID.map(id => RIDES[id] && RIDES[id].svg); CL = phone ? 34 : clamp(vw * 0.033, 40, 56); flyP = null;
     const seq = [];
     /* 01 · the system. Out of the new planet after the nova and round it close while the map builds, in behind it as
        the map stands, out again on the patrol, and on into Freedom Global ahead of the dive */
@@ -380,7 +384,7 @@ export function createCourier({ byId, sys, mapSpan = [0.44, 0.895] }) {
       const close = phase('new planet', function (s, o) {
         const e = ent(), a = smooth((born(s) - 0.55) / 0.3), q = qOf(this, s), th = UP + SWEEP * (1 - q);       // round and round, ending over the top of it
         const rx = Math.max(e.r * 2.25, 46), ry = rx * 0.3, tl = -0.16, k = (0.35 + 0.65 * a) * (1 - smooth((q - 0.88) / 0.12)), ex = Math.cos(th) * rx * k, ey = Math.sin(th) * ry * k;   // and in behind it, to the middle
-        o.x = e.x + ex * Math.cos(tl) - ey * Math.sin(tl); o.y = e.y + ex * Math.sin(tl) + ey * Math.cos(tl); look(o, clamp(e.r * 0.95, 22, 42), a);
+        o.x = e.x + ex * Math.cos(tl) - ey * Math.sin(tl); o.y = e.y + ex * Math.sin(tl) + ey * Math.cos(tl); look(o, clamp(e.r * 0.9, 24, 50), a);
         if (Math.sin(th) < 0) behind(o, e.x, e.y, e.r * 0.97);
       }, { live: true, abs: true }); close.s0 = sBorn; close.s1 = sBuilt;
       const patrol = phase('patrol', function (s, o) {
@@ -719,7 +723,7 @@ export function createCourier({ byId, sys, mapSpan = [0.44, 0.895] }) {
     if (watchWorld(world)) again = true;
     if (again) relay();
     if (RIDES.fly) RIDES.fly.byCourier = !STILL && !!world && !!sys && !!flyP;      /* the flywheel's steps are lit by the courier where it flies round it, else by the scroll (charts.js) */
-    if (STILL || !world || !sys) { flatFrame(sy); return; }
+    if (STILL || !world || !sys) { trailOff(); flatFrame(sy); return; }
     /* the eased scroll: the same lowpass as the world's, so the two never part; a jump of more than two and a half
        screens is taken at once */
     if (sE === null || Math.abs(sy - sE) > vh * 2.5) sE = sy;
@@ -728,7 +732,7 @@ export function createCourier({ byId, sys, mapSpan = [0.44, 0.895] }) {
     /* the lines it draws, and the stops it lights */
     for (const P of rides) P.R.go(P.k(s));
     for (const P of stops) P.stop(s);
-    if (!sample(s, PO)) { hideShip(); return; }
+    if (!sample(s, PO)) { hideShip(); trailOff(); return; }
     /* the nose: the way the route runs, turned round to point the way it is going while the page goes back */
     const h = heading(s);
     if (Math.abs(delta) > 1.5) revWant = delta < 0 ? 1 : 0;
@@ -736,7 +740,7 @@ export function createCourier({ byId, sys, mapSpan = [0.44, 0.895] }) {
     const lean = clamp(wrap(heading(s + 6) - heading(s - 6)) * 0.72, -0.18, 0.18) * (1 - 2 * revMix);
     /* the flame: how fast it goes over the ground under it, with a flicker that moves with the scroll and stops with it */
     const pace = Math.hypot(vel(s, 4, V).x, V.y);
-    let fl = clamp(0.55 + Math.max(0, pace - 0.25) * 0.34, 0.55, 1.5); if (fl > 0.62) fl *= 1 + 0.06 * Math.sin(s * 0.019) + 0.04 * Math.sin(s * 0.047 + 2);
+    let fl = clamp(0.62 + Math.max(0, pace - 0.2) * 0.46, 0.62, 1.9); if (fl > 0.68) fl *= 1 + 0.06 * Math.sin(s * 0.019) + 0.04 * Math.sin(s * 0.047 + 2);
     /* where: on the route; as far as the route is fixed to the page, carried with the page; then kept on the screen */
     const lag = vh * 0.4; let x = PO.x, y = PO.y - PO.g * lag * Math.tanh((sy - s) / lag);
     let keep = 0; if (contOff) { keep = (1 - smooth(Math.abs(s - contOff.at) / 260)) * (1 - smooth((performance.now() - contOff.t0) / 800)); if (keep <= 0.001) { contOff = null; keep = 0; } else { x += contOff.dx * keep; y += contOff.dy * keep; } }
@@ -746,6 +750,37 @@ export function createCourier({ byId, sys, mapSpan = [0.44, 0.895] }) {
     pose.x = x; pose.y = y; pose.ang = ang; pose.len = len; pose.alpha = PO.a; pose.flame = fl; pose.bank = lean; pose.s = s; pose.phase = PO.P.name;
     lastPose = { rx: PO.x + (contOff ? contOff.dx * keep : 0), ry: PO.y + (contOff ? contOff.dy * keep : 0), alpha: PO.a, s };
     draw(x, y, ang, lean, len, PO.a, fl, PO, PO.cut);
+    trail(x, y, ang, len, PO.a, s, dt, Math.abs(delta) / Math.max(dt, 1e-3), pace);
+  }
+  /* ───────── the trail ─────────
+     The route itself, read back from the scroll behind the rocket (ahead of it, while the page goes back), so it bends
+     exactly as the flight did: from the engines, as long as the rocket is quick, and gone a moment after the page
+     stops. Each point is set down where that piece of the route now is on the screen (the ground under it may have moved
+     with the page since). It is drawn under the rocket, and where the rocket is behind a world it is cut by that world too. */
+  const TP = {}, TX = new Float32Array(26), TY = new Float32Array(26), TC = new Float32Array(26); let trOn = false, trMv = 0, trOp = -1, trW = -1, trClip = '';
+  function trailOff() { if (trOn) { trOn = false; trailEl.style.visibility = 'hidden'; } }
+  function trail(px, py, ang, len, alpha, s, dt, speed, pace) {
+    const want = phone || alpha < 0.3 ? 0 : clamp(speed / 240); trMv += (want - trMv) * Math.min(1, dt * (want > trMv ? 10 : 4.2));
+    const flip = 1 - 2 * revMix, k = trMv * alpha * Math.abs(flip); if (k < 0.03) { trailOff(); return; }
+    const back = flip >= 0 ? -1 : 1, offX = px - PO.x, offY = py - PO.y, gy0 = PO.gy, P0 = PO.P, want2 = len * (1.5 + 2.6 * Math.min(1.2, pace)) * Math.abs(flip), step = clamp(9 / Math.max(pace, 0.12), 5, 60);
+    let n = 0, cum = 0; TX[0] = px - Math.cos(ang) * len * 0.5; TY[0] = py - Math.sin(ang) * len * 0.5; TC[0] = 0; n = 1;
+    for (let i = 1; i < 60 && n < 26 && cum < want2; i++) {
+      const d = i * step; if (d > 440 || !sample(s + back * d, TP)) break;                   /* never further back than half a screen or so of scroll: the trail is of this stretch of the flight, not the last one */
+      const x = TP.x + offX, y = (TP.P === P0 && isFinite(TP.gy) && isFinite(gy0) ? TP.y - TP.gy + gy0 : TP.y + TP.fr * back * d) + offY;
+      if (Math.hypot(x - px, y - py) < len * 0.62) continue;                                   /* still under the rocket itself */
+      const seg = Math.hypot(x - TX[n - 1], y - TY[n - 1]); if (seg > Math.max(90, len * 2.4) || TP.a < 0.3) break;      /* a break in the route (or a stretch it is not shown on): the trail ends there */
+      if (seg < 2) continue; cum += seg; TX[n] = x; TY[n] = y; TC[n] = cum; n++;
+    }
+    if (n < 2 || cum < 6) { trailOff(); return; }
+    const total = Math.min(cum, want2);
+    for (const t of trailP) { const L = total * t.part; let d = 'M' + TX[0].toFixed(1) + ' ' + TY[0].toFixed(1);
+      for (let i = 1; i < n; i++) { if (TC[i] <= L) { d += 'L' + TX[i].toFixed(1) + ' ' + TY[i].toFixed(1); continue; } const u = (L - TC[i - 1]) / Math.max(1e-3, TC[i] - TC[i - 1]); d += 'L' + (TX[i - 1] + (TX[i] - TX[i - 1]) * u).toFixed(1) + ' ' + (TY[i - 1] + (TY[i] - TY[i - 1]) * u).toFixed(1); break; }
+      if (d !== t.last) { t.last = d; t.el.setAttribute('d', d); } }
+    const w = Math.round(len); if (w !== trW) { trW = w; for (const t of trailP) t.el.setAttribute('stroke-width', (len * t.w).toFixed(1)); }
+    const op = Math.round(k * 25) / 25; if (op !== trOp) { trOp = op; trailEl.style.opacity = op; }
+    let clip = ''; if (canClip && PO.hr > 0) { const r = PO.hr; clip = `path(evenodd,"M-50 -50H${vw + 50}V${vh + 50}H-50ZM${(PO.hx - r).toFixed(1)} ${PO.hy.toFixed(1)}a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(2 * r).toFixed(1)} 0a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-2 * r).toFixed(1)} 0Z")`; }
+    if (clip !== trClip) { trClip = clip; trailEl.style.clipPath = clip || 'none'; }
+    if (!trOn) { trOn = true; trailEl.style.visibility = 'visible'; }
   }
   /* no flight (still, or no world): it stands at the head of a chart's line, wherever the scroll has drawn it to, or at
      the head of the journey's line; no flame */
