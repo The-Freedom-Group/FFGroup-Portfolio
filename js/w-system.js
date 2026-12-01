@@ -211,10 +211,10 @@ void main(){
     float core = exp(-r * r / (rc * rc * 0.5)), halo = exp(-r / (rc * 1.3));
     float rays = pow(n1(a * 16.0 + burn * 2.0) * n1(a * 41.0 - p * 6.0 + 7.0), 1.6) * exp(-r / (rc * 1.15)) * sm(rc * 0.4, rc * 1.3, r);
     float cross = pow(abs(cos((a - 0.26) * 2.0)), 240.0) * exp(-r / (rc * 1.9));
-    col += (white * core * 2.6 + pink * halo * 0.8 + rose * rays * 2.2 + white * cross * 1.0) * heat;
+    col += (mix(rose, white, 0.7) * core * 2.4 + pink * halo * 0.9 + mix(pink, rose, 0.5) * rays * 2.0 + rose * cross * 0.9) * heat;      // white only at its heart; its rays and its cross are the group's pink
   }
   /* the flash, and its flare along the horizon */
-  if (fl > 0.01) { float streak = exp(-abs(q.y) / 0.0045) * exp(-q.x * q.x / 0.2); col += white * fl * (0.62 + streak * 5.0 + exp(-r * r / 0.02) * 2.4); }
+  if (fl > 0.01) { float streak = exp(-abs(q.y) / 0.0045) * exp(-q.x * q.x / 0.2); col += mix(mix(pink, rose, 0.6), white, 0.7 * exp(-r * r / 0.012)) * fl * (0.07 + 0.5 * exp(-r / 0.36) + streak * 2.6 + exp(-r * r / 0.014) * 1.7); }   // pink light that falls away from the star (not a flat white screen), white only at its heart
   /* the blast: two shells, the gas inside them, the sparks */
   if (det > 0.0 && det < 1.0) {
     float rsh = 0.05 + pow(detE, 0.8) * 1.18, fade = 1.0 - det, w1 = 0.006 + 0.02 * detE;
@@ -225,7 +225,7 @@ void main(){
     float cell = floor(a * 11.459 + 40.0), ca = (cell - 40.0 + 0.5) / 11.459, sr = hash(cell * 1.7 + 3.0);
     float sd = pow(detE, 0.85) * (0.2 + 0.95 * sr) * 1.15, tail = 0.012 + 0.05 * sr * (1.0 - detE * 0.5);
     float spark = sm(2.4 * pr / m, 0.6 * pr / m, abs(a - ca) * r) * sm(tail, 0.0, sd - r) * step(r, sd) * (0.3 + 0.7 * hash(cell * 5.3));
-    col += (mix(rose, white, 0.35) * s1 * 2.0 + rose * s2 * 1.1) * fade * 1.2 + pink * gas * (0.03 + 0.1 * r / rsh) + mix(white, rose, sr) * spark * fade * 2.2;
+    col += (mix(pink, rose, 0.45) * s1 * 1.25 + pink * s2 * 0.95) * fade * 1.15 + pink * gas * (0.03 + 0.1 * r / rsh) + mix(rose, pink, sr) * spark * fade * 1.7;      // the shells and the sparks pink, never white rings
   }
   /* what is left: the newborn star, drifting to where the system will stand */
   float born = sm(0.5, 0.7, p) * (1.0 - sm(0.86, 1.0, p));

@@ -40,7 +40,7 @@ export function initSystem({ byId, onStep }) {
   const byCo = Object.fromEntries(cos.map(c => [c.co, c]));
 
   /* ───────── what the world is told ───────── */
-  const S = { wide, slot: { x: 0, y: 0, r: 0 }, markW: 0, hole: { x: 0, y: 0 }, dock: { x: 0, y: 0 }, slots: {}, bh: 0, nova: 0, born: 0, pose: 0, ring: [0, 0, 0, 0, 0],
+  const S = { wide, slot: { x: 0, y: 0, r: 0 }, markW: 0, hole: { x: 0, y: 0 }, dock: { x: 0, y: 0 }, slots: {}, bh: 0, p0: 0, nova: 0, born: 0, pose: 0, ring: [0, 0, 0, 0, 0],
     lane: { global: 0, facilities: 0, distribution: 0, form: 0, freight: 0, fly: 0, fuel: 0 }, world: { global: 0, facilities: 0, distribution: 0, form: 0, freight: 0, fly: 0, fuel: 0 }, year: [0, 0, 0, 0, 0], focus: null, map: 0, keep: null };
   cos.forEach(c => { S.slots[c.co] = { x: 0, y: 0, r: 10 }; });
 
@@ -152,7 +152,7 @@ export function initSystem({ byId, onStep }) {
   function frame() {
     if (dirty) measure();
     const A = byId.top, B = byId.system, nx = A.x - A.len;                 // nx: screens past the end of the opening's own scroll
-    S.bh = smooth(clamp(A.x / A.len)); S.nova = clamp(nx / NOVA); S.born = ease5(clamp((nx - NOVA) / (1 - NOVA)));
+    S.bh = smooth(clamp(A.x / A.len)); S.p0 = clamp(A.x / A.len); S.nova = clamp((nx + 0.07) / (NOVA + 0.07));          /* the nova's star lights as the ring closes to its point, a moment before the opening's own scroll ends */ S.born = ease5(clamp((nx - NOVA) / (1 - NOVA)));
     beatLen = Math.max(0.05, (B.len - HOLD - DIVE_LEAD) / (plan.total - 1));
     const bx = 1 + B.x / beatLen, bv = n => n <= 0 ? S.born : ease5(clamp((bx - n - 0.08) / 0.84));
     /* each ring manifests with its own company's world: it grows out of the world both ways round as the world arrives */
@@ -180,11 +180,13 @@ export function initSystem({ byId, onStep }) {
     /* the first screen's parts fall in toward the hole: a winding path, each whole (smaller as it goes, never stretched), each a moment after the last */
     const bh = S.bh;
     parts.forEach(p => {
-      const pe = clamp((bh - p.d) / (0.86 - p.d)); if (Math.abs(pe - p.last) < 0.0008) return; p.last = pe; const st = p.node.style;
+      const pe = clamp((bh - p.d) / (0.8 - p.d)); if (Math.abs(pe - p.last) < 0.0008) return; p.last = pe; const st = p.node.style;
       if (pe <= 0) { st.transform = ''; st.opacity = ''; return; }
-      const pe2 = pe * pe, ang0 = Math.atan2(p.y0, p.x0), dist = Math.hypot(p.x0, p.y0), th = ang0 + p.spin * pe2 * 0.55, rr = dist * (1 - pe2 * 0.9);
-      st.transform = `translate3d(${(Math.cos(th) * rr - p.x0).toFixed(1)}px,${(Math.sin(th) * rr - p.y0).toFixed(1)}px,0) rotate(${(th - ang0).toFixed(3)}rad) scale(${(1 - pe2).toFixed(4)})`;
-      st.opacity = clamp(1 - (pe - 0.62) * 3.2).toFixed(3);
+      /* drawn in, not flung round: a short curve toward the hole, slow to leave and quick at the end, growing smaller all the
+         way and turning only as far as its path does */
+      const pe2 = pe * pe, e = pe2 * (1.5 - 0.5 * pe), ang0 = Math.atan2(p.y0, p.x0), dist = Math.hypot(p.x0, p.y0), th = ang0 + p.spin * e * 0.26, rr = dist * Math.pow(1 - e, 1.25);
+      st.transform = `translate3d(${(Math.cos(th) * rr - p.x0).toFixed(1)}px,${(Math.sin(th) * rr - p.y0).toFixed(1)}px,0) rotate(${((th - ang0) * 0.85).toFixed(3)}rad) scale(${Math.pow(1 - e, 0.92).toFixed(4)})`;
+      st.opacity = clamp(1 - (pe - 0.52) * 2.7).toFixed(3);
     });
     words.forEach(q => {
       const pe = clamp((bh - q.d) / (0.84 - q.d)); if (Math.abs(pe - q.last) < 0.0008) return; q.last = pe;

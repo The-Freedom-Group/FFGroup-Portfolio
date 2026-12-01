@@ -68,16 +68,12 @@ void main(){
 const FINAL_FS = `varying vec2 vUv; uniform sampler2D src; uniform sampler2D bloom; uniform sampler2D dof; uniform float useDof; uniform float useBloom;
 uniform vec2 textureSize0; uniform float bloomK; uniform float exposure; uniform float time; uniform float grain; uniform float vignette; uniform float fringe; uniform float aspect; uniform float lift; uniform float warp;
 uniform vec2 lensC; uniform float lensR; uniform float lensK; uniform float lensE; uniform float lensA; uniform float lensH; uniform float lensT;
-uniform sampler2D depthT; uniform float zNear; uniform float zFar; uniform float solidZ;
 // the same filmic curve three.js uses (ACES fitted, with its input and output matrices), so the calibration matches
 vec3 rrt(vec3 v){ vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
 vec3 aces(vec3 c){
   const mat3 IN = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
   const mat3 OUTM = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
   c /= 0.6; c = IN * c; c = rrt(c); c = OUTM * c; return clamp(c, 0.0, 1.0); }
-float linZ(vec2 p){ float d = texture2D(depthT, p).x; return zNear * zFar / (zFar - d * (zFar - zNear)); }
-/* how much of a solid thing (a world, the ring) is drawn at p: nearer than solidZ, with a few pixels' margin so its air comes too */
-float solidAt(vec2 p, vec2 px){ float z = min(min(linZ(p), linZ(p + vec2(px.x, 0.0))), min(min(linZ(p - vec2(px.x, 0.0)), linZ(p + vec2(0.0, px.y))), linZ(p - vec2(0.0, px.y)))); return 1.0 - smoothstep(solidZ * 0.97, solidZ, z); }
 float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 /* value noise that wraps every P cells across, so it can be laid round a circle without a seam; and four octaves of it */
 float pn(vec2 p, float P){ vec2 i = floor(p), r = fract(p), u = r * r * (3.0 - 2.0 * r); float x0 = mod(i.x, P), x1 = mod(i.x + 1.0, P);
@@ -91,26 +87,20 @@ void main(){
   vec2 uv = vUv + c * warp * r2 * 0.6;                                  // a little barrel warp in the rush of a jump
   /* THE WARP IS A BLACK HOLE IN THE MARK'S RING, fed like a whirlpool. Worked out two ways at once:
      - on the screen, round the ring's middle (ds, in the ring's long half axes): the hole is a sphere, so its shadow is a
-       true circle, dark deepening to black with no line drawn round it. The sky behind is lensed round it (each ray is
-       bent by rE*rE/ds, so the stars straight behind become a ring) and dragged round it, most near the edge;
+       true circle, dark deepening to black with no line drawn round it;
      - in the ring's own plane (q, where the ring is the unit circle): the whirlpool, pink water spiralling in and pouring
        away into the dark. The near half of it passes in front of the shadow; the far half goes behind it.
-     The ring itself and the worlds are not bent (see the solid test below); they are swallowed whole at the shadow's edge. */
-  float hole = 1.0, shade = 0.0; vec3 emis = vec3(0.0); vec2 uvB = uv;    // uvB: where the glow is read (never bent: it belongs to the things, not the sky)
+     Nothing in the picture is bent: the worlds, the ring and the sky are drawn where they are, whole, and are swallowed at
+     the shadow's edge. (Bending the sky round the hole meant cutting the worlds and the ring out of the bend by their
+     depth, and every such cut left a broken edge, a speck or a ghost somewhere.) */
+  float hole = 1.0, shade = 0.0; vec3 emis = vec3(0.0);
   if (lensK > 0.001) {
-    vec2 uv0 = uv;
     vec2 d = (uv - lensC) * vec2(aspect, 1.0), ax = vec2(cos(lensA), sin(lensA)), ay = vec2(-ax.y, ax.x);
     float E = max(lensE, 0.05), Rr = max(lensR, 1e-4);
     vec2 q = vec2(dot(d, ax), dot(d, ay) / E) / Rr; float f = length(q) + 1e-5;
     float ds = length(d) / Rr + 1e-5; vec2 dn = d / (ds * Rr);
     vec2 pq = fwidth(q);                                                             // a pixel in the ring's plane: taken here, where every pixel runs it
-    float rh = 0.4 * E * lensH, rE = rh * 1.6;                                        // the shadow's radius, and the bending's
-    /* the sky: lensed and dragged round, fading out well beyond the ring */
-    float reach = 1.0 - smoothstep(1.3, 3.2, ds);
-    float src = ds - lensK * reach * rE * rE / ds;
-    float drag = lensK * reach * 1.7 * pow(clamp(rE / ds, 0.0, 2.6), 2.0);           // frame dragging: a whirl at the edge, next to nothing out at the ring
-    float cs = cos(drag), sn = sin(drag); vec2 dr = vec2(dn.x * cs - dn.y * sn, dn.x * sn + dn.y * cs);
-    uv = lensC + dr * src * Rr / vec2(aspect, 1.0);
+    float rh = 0.4 * E * lensH;                                                        // the shadow's radius
     float dimIn = 1.0 - lensK * 0.45 * (1.0 - smoothstep(0.45, 1.0, f)), dimOut = 1.0 - lensK * 0.42 * smoothstep(1.15, 2.8, f);
     hole = dimIn * dimOut;
     /* the throat: dark deepening smoothly to black, with no edge drawn round it */
@@ -141,24 +131,11 @@ void main(){
       float far = smoothstep(-0.15, 0.15, q.y);                                        // the half behind the hole goes behind it
       emis += tone * lum * beam * (1.0 - far * shade) * lensK * 1.15;
     }
-    /* the light is bent, the things are not: a world (or the ring) drawn here is shown whole where it is, and goes dark only
-       as it crosses the shadow's edge, so the globe and the three bodies are seen falling in complete and being swallowed.
-       Where the bent light would have come from a world, the light there is left unbent (so no smeared copy trails round) */
-    /* (asked only where it can change anything: where the light was moved by half a pixel or more, or inside the ring,
-       where the dimming differs; and the ghost test only where it was moved further) */
-    float moved = length((uv - uv0) * textureSize0);
-    if (solidZ > 0.0 && (moved > 0.5 || f < 1.0)) {
-      vec2 px = 3.0 / textureSize0;
-      float keep = moved > 0.5 ? solidAt(uv0, px) : 1.0 - smoothstep(solidZ * 0.97, solidZ, linZ(uv0));   // (where nothing is bent it only sets the dimming: one read does)
-      float ghost = moved > 0.75 && keep < 0.999 ? (1.0 - keep) * solidAt(uv, px * 1.8) : 0.0;
-      uv = mix(uv, uv0, max(keep, ghost));
-      hole = mix(hole, dimOut, keep);
-    }
   }
   vec2 fo = c * (fringe * (0.25 + r2 * 1.6));                          // lens fringing, stronger at the edges
   vec3 col = vec3(texture2D(src, uv - fo).r, texture2D(src, uv).g, texture2D(src, uv + fo).b);
   if (useDof > 0.5) { vec4 b = texture2D(dof, uv); float k = smoothstep(0.08, 0.6, b.a); col = mix(col, b.rgb, k); }
-  if (useBloom > 0.5) col += texture2D(bloom, uvB).rgb * bloomK;
+  if (useBloom > 0.5) col += texture2D(bloom, uv).rgb * bloomK;
   col *= exposure * hole * (1.0 - shade);
   col += emis * exposure;                                              // the whirlpool's own light, in front of what it lenses
   col = aces(col);
@@ -194,9 +171,9 @@ export function createPost(renderer, { phone, bloom = true, dof = true, samples 
   const fin = quadPass(FINAL_FS, { src: { value: scene.texture }, bloom: { value: null }, dof: { value: null }, useDof: { value: 0 }, useBloom: { value: bloom ? 1 : 0 }, bloomK: { value: 0.2 },
     exposure: { value: 1.0 }, time: { value: 0 }, grain: { value: 0.018 }, vignette: { value: 0.55 }, fringe: { value: 0.0016 }, aspect: { value: 1 }, lift: { value: 0.006 }, warp: { value: 0 },
     lensC: { value: new THREE.Vector2(0.5, 0.5) }, lensR: { value: 0.1 }, lensK: { value: 0 }, lensE: { value: 1 }, lensA: { value: 0 }, lensH: { value: 0 }, lensT: { value: 0 },
-    depthT: { value: depthTex }, zNear: { value: 0.5 }, zFar: { value: 22000 }, solidZ: { value: 0 }, textureSize0: { value: new THREE.Vector2(1, 1) } }, { OCT: phone ? 2 : 3 });   // the whirlpool's grain: two octaves on a phone
+    textureSize0: { value: new THREE.Vector2(1, 1) } }, { OCT: phone ? 2 : 3 });   // the whirlpool's grain: two octaves on a phone
   let cocRT = null, blurRT = null; let dofOn = !!dof, stale = false;
-  const st = { focus: 100, aperture: 0, warp: 0, fringeBoost: 0, lens: { u: 0.5, v: 0.5, r: 0.1, k: 0, e: 1, a: 0, z: 0, h: 0, t: 0 } };   // lens: the ring's middle (0-1 across, 0-1 up), its long half axis (in screen heights), strength, short/long, lean, and how far off the solid things end (nearer is a world, not sky); for one frame
+  const st = { focus: 100, aperture: 0, warp: 0, fringeBoost: 0, lens: { u: 0.5, v: 0.5, r: 0.1, k: 0, e: 1, a: 0, z: 0, h: 0, t: 0 } };   // lens: the ring's middle (0-1 across, 0-1 up), its long half axis (in screen heights), strength, short/long, lean, how far the hole has opened and the whirlpool's own clock; for one frame
 
   function setSize(w, h) { // w, h: the drawing buffer in pixels
     scene.setSize(w, h);
@@ -226,7 +203,7 @@ export function createPost(renderer, { phone, bloom = true, dof = true, samples 
       fin.u.dof.value = blurRT.texture;
     }
     fin.u.useDof.value = useDof ? 1 : 0; fin.u.useBloom.value = bloom ? 1 : 0; fin.u.time.value = time; fin.u.warp.value = st.warp; fin.u.fringe.value = 0.0016 + st.fringeBoost;
-    fin.u.lensC.value.set(st.lens.u, st.lens.v); fin.u.lensR.value = st.lens.r; fin.u.lensK.value = st.lens.k; fin.u.lensE.value = st.lens.e === undefined ? 1 : st.lens.e; fin.u.lensA.value = st.lens.a || 0; fin.u.lensH.value = st.lens.h || 0; fin.u.lensT.value = st.lens.t || 0; fin.u.solidZ.value = st.lens.z || 0; fin.u.zNear.value = camera.near; fin.u.zFar.value = camera.far; fin.u.textureSize0.value.set(size.x, size.y); st.lens.k = 0;
+    fin.u.lensC.value.set(st.lens.u, st.lens.v); fin.u.lensR.value = st.lens.r; fin.u.lensK.value = st.lens.k; fin.u.lensE.value = st.lens.e === undefined ? 1 : st.lens.e; fin.u.lensA.value = st.lens.a || 0; fin.u.lensH.value = st.lens.h || 0; fin.u.lensT.value = st.lens.t || 0; fin.u.textureSize0.value.set(size.x, size.y); st.lens.k = 0;
     draw(fin, null);
   }
   /* switch the glow or the focus blur on or off; the targets are remade on the next frame */
