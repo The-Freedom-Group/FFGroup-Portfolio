@@ -9,7 +9,8 @@
    as it passes, and parks on the last; crosses the page in the gap between two parts; rides the market's timelines;
    circles the expansion map's globe, in front and then away behind it; climbs over the tops of the plan's columns and
    rounds the year's breakdown; draws the line to 2036 in the same way; comes down into the team and circles its hub;
-   rounds the raise at dusk; rides round the flywheel, each step lighting as it passes; and as the view comes down to
+   rounds the raise at dusk; spirals in to the flywheel and rides once round it, each star lighting as it reaches it and
+   the line drawn behind it; and as the view comes down to
    the launch pad it climbs out through the top of the screen on the very line the launch rocket then comes down.
    Between two of those it waits in a margin, never over the words. On a phone it flies the two lines only.
    The scroll owns the flight: where the rocket is, which way its nose points (the way it is going, so on the way back
@@ -123,7 +124,8 @@ export function rocketArt(parent, { trail = false } = {}) {
 
 /* the figures the courier flies on, handed over by charts.js: rev and traj, a line each ({ svg, line: { xs, ys, cum, len },
    go(k) shows k of it drawn }); plan, the tops of the columns ({ svg, cx, cy, band }); fly, the flywheel ({ svg, size, r,
-   n, at(i) lights a step }). live: a courier is here to fly them (without one, a line draws itself in) */
+   n, at(i) lights a step (-1: none yet), go(k) draws its line k of the way round, pin() where it holds }). live: a courier
+   is here to fly them (without one, a line draws itself in) */
 export const RIDES = { live: false };
 /* where a line of points ({ xs, ys, cum, len }) is, d along it */
 export function lineAt(L, d, o) {
@@ -351,7 +353,12 @@ export function createCourier({ byId, sys, mapSpan = [0.44, 0.895] }) {
   }, { c, glued: true, dlen: c.turns * TAU * Math.max(c.rx, c.ry) });
   /* a chart's line, drawn in at the courier's tail: from its first point to its last, a little ahead of the line's head
      (the line is read as it is drawn, so a line that changes its scale is flown as it changes) */
-  const lineRide = id => { const Rd = RIDES[id], ps = Rd && Rd.line && svgAt(Rd.svg); if (!ps) return null; const [ox, oy, k0] = ps, L0 = Rd.line;
+  const lineRide = id => { const Rd = RIDES[id], ps = Rd && Rd.line && svgAt(Rd.svg); if (!ps) return null; const [ox, oy, k0] = ps, L0 = Rd.line, pin = Rd.pin && Rd.pin();
+    if (pin && pin.on) {      /* the figure holds on the screen while its line is flown: at the figure's own pace (a year at a time), fixed to the screen */
+      const pace = q => Rd.pace ? Rd.pace(q) : timing(q);
+      const H = phase('ride ' + id, function (s, o) { const Ln = Rd.line || L0, d = pace(qOf(this, s)) * Ln.len, ang = headAt(Ln, d), off = CL * 0.62 + 3; lineAt(Ln, d, Q);
+        o.x = ox + Q.x * k0 + Math.cos(ang) * off; o.y = oy - pin.s0 + Q.y * k0 + Math.sin(ang) * off; look(o, CL, 1, 0, ang, 0.3); }, { live: true, R: Rd, abs: true, dlen: L0.len * k0 });
+      H.s0 = pin.s0 + 10; H.s1 = pin.s1 - 10; H.b = H.s1 + vh * 0.4; H.k = s => s <= H.s0 ? 0 : s >= H.s1 ? 1 : pace(qOf(H, s)); return H; }
     const P = phase('ride ' + id, function (s, o) { const Ln = Rd.line || L0, d = timing(qOf(this, s)) * Ln.len, ang = headAt(Ln, d), off = CL * 0.62 + 3; lineAt(Ln, d, Q);
       o.x = ox + Q.x * k0 + Math.cos(ang) * off; o.y = oy + Q.y * k0 + Math.sin(ang) * off - s; look(o, CL, 1, 1); }, { live: true, R: Rd, glued: true, dlen: L0.len * k0 });
     /* from when the line's start is near the foot of the screen until its end is near the top: as long as the whole
@@ -496,14 +503,24 @@ export function createCourier({ byId, sys, mapSpan = [0.44, 0.895] }) {
     { const h = docBox($('#beyond .sh')), g = docBox($('#beyond .by-grid')); if (h && g) seq.push(seam(h[3], g[1], 'beyond', 0, 'beyond', 1)); }
     seq.push(lane('beyond', 1));
     { const FW = RIDES.fly, pin = FW && FW.pin && FW.pin(), ps = FW && !(pin && pin.on) && svgAt(FW.svg);
-      if (pin && pin.on) {      /* the wheel holds still on the screen over the pin's stretch of scroll: once round its ring, from the first stop at the top */
-        const P = phase('flywheel', function (s, o) { const t = UP + TAU * timing(qOf(this, s)); o.x = pin.cx + Math.cos(t) * pin.r; o.y = pin.cy + Math.sin(t) * pin.r; look(o, CL, 1, 0); }, { abs: true, dlen: TAU * pin.r });
-        P.s0 = pin.s0; P.s1 = pin.s1;
-        P.stop = s => { if (s < P.s0 - vh || s > P.s1 + vh) return; FW.at(s <= P.s0 ? 0 : s >= P.s1 ? FW.n - 1 : Math.min(FW.n - 1, Math.floor(timing(qOf(P, s)) * FW.n))); };
+      if (pin && pin.on) {
+        /* the wheel holds still on the screen over the pin's stretch of scroll. The rocket comes in from the margin
+           beside it (three o'clock, well out), swings under it and up its far side on a closing spiral, and meets the
+           ring at the first star; rides once round, each star lighting as it reaches it and the line drawn behind it;
+           then opens out again over the top and leaves for the margin the way it came. One angle all the way (a
+           monotone curve through those four moments), so it never checks or doubles back */
+        const run = Math.max(1, pin.s1 - pin.s0), lap = pin.lap || [0, 1], sA = pin.s0 + 12, sB = Math.max(sA + 40, pin.s0 + run * lap[0]), sC = Math.max(sB + 80, pin.s0 + run * lap[1]), sD = Math.max(sC + 40, pin.s1 - 12), TOP = 1.5 * PI;
+        const g = lanes.beyond, r0 = clamp(g && g.rok ? g.rx - pin.cx : pin.r * 1.5, pin.r * 1.3, pin.r * 2.6), turn = monotone([sA, sB, sC, sD], [0, TOP, TOP + TAU, 2 * TAU]);
+        const P = phase('flywheel', function (s, o) {
+          const ph = turn(s), u = clamp(ph / TOP), v = clamp((ph - TOP - TAU) / (PI / 2)), r = pin.r + (r0 - pin.r) * (Math.pow(1 - u, 3) + v * v * (3 - 2 * v));
+          o.x = pin.cx + Math.cos(ph) * r; o.y = pin.cy + Math.sin(ph) * r; look(o, CL, 1, 0);
+        }, { abs: true, dlen: TAU * pin.r });
+        P.s0 = sA; P.s1 = sD;
+        P.stop = s => { if (s < pin.s0 - vh || s > pin.s1 + vh) return; const k = clamp((turn(clamp(s, sA, sD)) - TOP) / TAU); FW.go(k); FW.at(s < sB - 1 ? -1 : Math.floor(k * FW.n + 1e-6)); };
         stops.push(P); seq.push(P); flyP = P; }
       else if (ps) { const [ox, oy, k0] = ps, cx = ox + FW.size / 2 * k0, cy = oy + FW.size / 2 * k0, step = TAU / FW.n;
         const P = pageOrbit('flywheel', { x: cx, y: cy, rx: FW.r * k0, ry: FW.r * k0, th0: 0, turns: 1, cw: true }); P.s0 = at(cy, 0.84); P.s1 = at(cy, 0.2);
-        let was = -1; P.stop = s => { if (s <= P.s0 || s >= P.s1) return; const t = TAU * timing(qOf(P, s)), i = Math.floor((t + PI / 2) / step + 1e-6); if (i !== was) { was = i; FW.at(i); } };
+        let was = -1; P.stop = s => { if (s <= P.s0 || s >= P.s1) return; const t = TAU * timing(qOf(P, s)), i = Math.floor((t + PI / 2) / step + 1e-6); FW.go(timing(qOf(P, s))); if (i !== was) { was = i; FW.at(i % FW.n); } };
         stops.push(P); seq.push(P); } }
     seq.push(lane('beyond', 1));
     { const sc = docBox($('#beyond .scen')), By = byId.beyond; if (sc) { const Y = (sc[3] + By.top + By.h) / 2, sm = seam(Y, Y, 'beyond', 1, 'beyond', 0); sm.s0 = at(Y, 0.92); sm.s1 = at(Y, 0.4); seq.push(sm); } }

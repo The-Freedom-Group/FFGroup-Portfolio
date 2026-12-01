@@ -328,7 +328,11 @@ function plan(DATA) {
 function trajectory(DATA) {
   const fig = $('#trajChart'); if (!fig) return; const D = DATA.trajectory, tip = tipOf(fig), n = D.length, iA = D.reduce((a, d, i) => d.kind === 'actual' ? i : a, 0);
   const peak = Math.max(...D.map(d => d.value)), LIN = peak * 1.045, LO = Math.log10(20000), HI = Math.log10(peak * 1.3), named = [D[iA].year, 2031, D[n - 1].year];
-  let scale = 'linear', W = 0, G = null, ys = null, stop = null; const P = {}, rd = ride('traj', fig, k => show(k));
+  let scale = 'linear', W = 0, G = null, ys = null, stop = null, shown = -1; const P = {}, rd = ride('traj', fig, k => show(k));
+  /* the year the line has reached: its figure, whether it is an actual or a target, and its note */
+  const read = el('div.tj-read', { 'aria-hidden': 'true' }, el('b'), el('span'), el('i'), el('em')); fig.append(read);
+  function say(i) { if (i === shown) return; shown = i; const d = D[Math.max(0, i)], [yr, val, kind, note] = read.children; yr.textContent = d.year; val.textContent = fmtCompact(d.value); val.style.setProperty('--c', d.kind === 'actual' ? O_BLUE : O_MINT); kind.textContent = d.kind === 'actual' ? 'Actual' : 'Target';
+    let nt = d.note || ''; const v = fmtCompact(d.value); if (nt.startsWith(v)) nt = nt.slice(v.length).replace(/^\s*·\s*/, ''); note.textContent = nt ? nt[0].toUpperCase() + nt.slice(1) : ''; }   /* (a note that only repeats the figure is not said twice) */
   $('#trajScale').after(el('ul.legend', null, el('li.ln', { style: '--c:' + O_BLUE }, el('i'), 'Actual'), el('li.ln.dash', { style: '--c:' + O_MINT }, el('i'), 'Target')));
   $$('#trajScale button').forEach(b => b.addEventListener('click', () => { if (scale === b.dataset.scale) return; scale = b.dataset.scale; $$('#trajScale button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); morph(); }));
   const yOf = (v, g) => scale === 'log' ? g.base - g.ih * (Math.log10(Math.max(v, 20000)) - LO) / (HI - LO) : g.base - g.ih * v / LIN;
@@ -357,6 +361,7 @@ function trajectory(DATA) {
     const hit = svg('rect', { x: L, y: T - 30, width: w - L, height: ih + 30 + B, fill: 'transparent' }, s);
     inspect(hit, e => { const bx = s.getBoundingClientRect(), mx = (e.clientX - bx.left) * (w / bx.width); let best = 0; G.pts.forEach((p, i) => { if (Math.abs(p.x - mx) < Math.abs(G.pts[best].x - mx)) best = i; }); at(best, e); }, off);
     G = { s, w, H, L, T, ih, base, x1, X, small, grid, veil, area, dashed, solid, full, marks, pts: [], S: null };
+    read.style.setProperty('--rx', (L + (small ? 8 : 22)) + 'px'); read.style.setProperty('--ry', (T - (small ? 30 : 16)) + 'px');
   }
   function axes() {
     const g = G; g.grid.replaceChildren();
@@ -374,11 +379,32 @@ function trajectory(DATA) {
   /* k of the line drawn: the courier at its head, each point landing as it is passed */
   function show(k) {
     const g = G; if (!g || !g.S) return; lineAt(g.S, g.S.len * k, P); g.veil.setAttribute('width', k >= 1 ? g.w : Math.max(0, P.x).toFixed(1));
-    g.marks.forEach((m, i) => m.classList.toggle('in', k >= 1 || P.x >= g.pts[i].x - 0.5));
+    let at = 0; g.marks.forEach((m, i) => { const on = k >= 1 || P.x >= g.pts[i].x - 0.5; m.classList.toggle('in', on); if (on) at = i; }); say(at);
   }
+  /* the pace it is flown at while it holds: the same share of the hold for every year, easing a little into each point
+     (so each figure is on the screen long enough to read), given as how much of the line's length is drawn */
+  rd.pace = q => { const S = G && G.S; if (!S) return clamp(q); const m = n - 1, f = clamp(q) * m, i = Math.min(m - 1, Math.floor(f)), u = f - i, e = lerp(u, u * u * (3 - 2 * u), 0.62), x = lerp(G.pts[i].x, G.pts[i + 1].x, e);
+    let lo = 0, hi = S.xs.length - 1; while (lo + 1 < hi) { const md = (lo + hi) >> 1; if (S.xs[md] <= x) lo = md; else hi = md; }
+    return clamp((S.cum[lo] + (S.cum[hi] - S.cum[lo]) * clamp((x - S.xs[lo]) / Math.max(1e-4, S.xs[hi] - S.xs[lo]))) / S.len); };
+  /* where it holds: the whole panel in the middle of the room under the bar, for a stretch of scroll; only where it fits */
+  const pinEl = $('#trajPin'), panel = fig.closest('.panel'), pin = { on: false, s0: 0, s1: 0, top: 0 }; let pinKey = '';
+  function pinNow() {
+    if (!pinEl || !panel || STILL) { pin.on = false; return pin; }
+    const vw = innerWidth, vh = innerHeight, navH = ($('#nav') || {}).offsetHeight || 64, ph = panel.offsetHeight, key = [vw, vh, navH, ph, pinEl.offsetTop].join();
+    if (key === pinKey) return pin; pinKey = key; const avail = vh - navH;
+    if (ph > avail - 16 || ph < 120) { pinEl.style.setProperty('--tj-run', '0px'); pin.on = false; return pin; }
+    const top = navH + (avail - ph) / 2, run = Math.round(vh * (vw < 900 ? 1.35 : 1.8));
+    pinEl.style.setProperty('--tj-top', top.toFixed(1) + 'px'); pinEl.style.setProperty('--tj-run', run + 'px');
+    let py = pinEl.offsetTop, q = pinEl.offsetParent; while (q) { py += q.offsetTop + q.clientTop; q = q.offsetParent; }
+    py += parseFloat(getComputedStyle(panel).marginTop) || 0;
+    Object.assign(pin, { on: true, top, s0: py - top, s1: py - top + run }); return pin;
+  }
+  rd.pin = pinNow;
   const heights = () => D.map(d => yOf(d.value, G));
   function morph() { const from = ys.slice(), to = heights(); axes(); if (stop) stop(); stop = tween(520, k => { const e = easeInOut(k); ys = from.map((f, i) => lerp(f, to[i], e)); paint(ys); }, () => { stop = null; }); }
-  sized(fig, w => { W = w; build(); axes(); ys = heights(); paint(ys); });
+  sized(fig, w => { W = w; build(); axes(); ys = heights(); paint(ys); pinKey = ''; pinNow(); });
+  addEventListener('resize', () => { pinKey = ''; pinNow(); }); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { pinKey = ''; pinNow(); });
+  if ('ResizeObserver' in window && panel) new ResizeObserver(() => { pinKey = ''; pinNow(); }).observe(panel);
 }
 
 function mix2036(DATA) {
@@ -402,66 +428,77 @@ function mix2036(DATA) {
   sized(box, () => segs.forEach(s => s.classList.toggle('fit', s.clientWidth >= 34)));
 }
 
-/* ───────── 10 · the flywheel: one orbit, drawn as the system draws its own, and the six steps as stops on it ───────── */
+/* ───────── 10 · the flywheel: one orbit, drawn as the system draws its own, and the six steps as stars on it ─────────
+   Every step is a star on the ring. The story goes round it once: the star it has reached grows and glows, the ones
+   behind it stay lit, and a pink line is drawn from the first star along the way travelled, closing the ring as the
+   turn completes. */
 function flywheel() {
   const fig = $('#flyWheel'), steps = $$('#flySteps li'); if (!fig || !steps.length) return; const n = steps.length;
-  const S = 440, C = S / 2, R = 158, s = svg('svg', { viewBox: `0 0 ${S} ${S}` }, fig), two = i => String(i + 1).padStart(2, '0');
-  /* a planet picture that fails to load leaves its company's coloured disc, never a broken-picture mark (here and in the list of companies above) */
+  const S = 440, C = S / 2, R = 158, LEN = 2 * Math.PI * R, s = svg('svg', { viewBox: `0 0 ${S} ${S}` }, fig), two = i => String(i + 1).padStart(2, '0');
+  /* a planet picture that fails to load leaves its company's coloured disc, never a broken-picture mark (in the list of companies above) */
   const bare = im => { im.removeAttribute('srcset'); im.src = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='; };   // a clear pixel in its place
   $$('.by-cos img').forEach(im => { if (im.complete && im.getAttribute('src') && !im.naturalWidth) bare(im); else im.addEventListener('error', () => bare(im), { once: true }); });
-  /* the two steps that open with a company's name stand on that company's planet */
-  const WORLDS = [[/^Strengthens Freedom Group Enterprise/, 'enterprise', '#FF2D8D'], [/^Freedom Global/, 'global', '#6fb6ff']];
+  const gid = 'fw' + (++uid), rg = svg('radialGradient', { id: gid }, svg('defs', null, s)); [[0, 0.5], [0.34, 0.26], [0.7, 0.07], [1, 0]].forEach(([o, a]) => svg('stop', { offset: o, 'stop-color': '#FF2D8D', 'stop-opacity': a }, rg));
   svg('circle', { cx: C, cy: C, r: R, class: 'fw-ring' }, s);
-  /* the stretch of the orbit just travelled: it ends on the stop the story is at */
-  const arc = svg('circle', { cx: C, cy: C, r: R, class: 'fw-arc', 'stroke-dasharray': (2 * Math.PI * R / n).toFixed(1) + ' ' + (2 * Math.PI * R).toFixed(1) }, s);
-  arc.style.transformOrigin = `${C}px ${C}px`; arc.style.transition = STILL ? 'none' : 'transform 1.2s cubic-bezier(.65,0,.35,1)';
+  /* the way travelled: from the first star, round as far as the story has got */
+  const arc = svg('circle', { cx: C, cy: C, r: R, class: 'fw-arc', transform: `rotate(-90 ${C} ${C})`, 'stroke-dasharray': '0 ' + (LEN + 4).toFixed(1) }, s);
   const big = svg('text', { x: C, y: C - 4, 'text-anchor': 'middle', class: 'fw-big' }, s, '01'), said = [0, 1, 2].map(k => svg('text', { x: C, y: C + 28 + k * 16, 'text-anchor': 'middle', class: 'fw-said' }, s));
   const lines = steps.map(li => { const out = ['']; li.textContent.trim().split(/\s+/).forEach(w => { const l = out[out.length - 1]; if (l && (l + ' ' + w).length > 24) out.push(w); else out[out.length - 1] = l ? l + ' ' + w : w; }); return out; });
-  const stops = steps.map((li, i) => { const a = -Math.PI / 2 + i / n * Math.PI * 2, cx = Math.cos(a), cy = Math.sin(a), w = WORLDS.find(x => x[0].test(li.textContent.trim()));
+  /* a four-pointed star, r from its middle to a point, its sides drawn in to a fine waist */
+  const star = r => { const w = r * 0.24; return `M0 ${-r}Q${w} ${-w} ${r} 0Q${w} ${w} 0 ${r}Q${-w} ${w} ${-r} 0Q${-w} ${-w} 0 ${-r}Z`; };
+  const stops = steps.map((li, i) => { const a = -Math.PI / 2 + i / n * Math.PI * 2, cx = Math.cos(a), cy = Math.sin(a);
     const g = svg('g', { class: 'fw-stop', transform: `translate(${(C + R * cx).toFixed(1)} ${(C + R * cy).toFixed(1)})` }, s);
-    if (w) { svg('circle', { r: 23.5, fill: w[2] }, g); const im = svg('image', { href: `assets/minis/${w[1]}@2x.webp`, x: -25, y: -25, width: 50, height: 50 }, g); im.addEventListener('error', () => im.remove(), { once: true }); svg('circle', { r: 31, class: 'halo' }, g); }
-    else { svg('circle', { r: 15, class: 'hit' }, g); svg('circle', { r: 6, class: 'dot' }, g); }
-    const off = w ? 49 : 27; svg('text', { x: (cx * off).toFixed(1), y: (cy * off + 4).toFixed(1), 'text-anchor': 'middle' }, g, two(i));
+    svg('circle', { r: 34, class: 'glow', fill: `url(#${gid})` }, g); svg('circle', { r: 18, class: 'hit' }, g); svg('path', { d: star(11), class: 'star' }, g);
+    svg('text', { x: (cx * 36).toFixed(1), y: (cy * 36 + 4).toFixed(1), 'text-anchor': 'middle' }, g, two(i));
     g.addEventListener('pointerenter', e => pointed(e, i)); return g; });
-  let cur = -1, turn = 0, hold = 0, timer = 0;
+  let cur = -2, hold = 0, timer = 0, prog = -1;
   /* pointing at a step lights it, but only when the pointer itself has moved: a step the scroll carries under a resting
      pointer must not take the light from the step the story is on */
   let mx = -1, my = -1, movedAt = -1e9, hoverAt = -1e9;
   addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && (e.clientX !== mx || e.clientY !== my)) { mx = e.clientX; my = e.clientY; movedAt = performance.now(); } }, { passive: true });
   function pointed(e, i) { if (e.pointerType === 'mouse' && performance.now() - movedAt > 250) return; set(i); hold = hoverAt = performance.now(); }
-  const story = i => { if (i !== cur && performance.now() - hoverAt > 800) { set(i); hold = performance.now(); } };   /* the step the story is on, unless one has just been pointed at */
+  const story = i => { if (i !== cur && performance.now() - hoverAt > 800) { set(i); hold = performance.now(); } };   /* the step the story is on (-1: not begun), unless one has just been pointed at */
   function set(i) {
-    if (i === cur) return; let d = cur < 0 ? i : i - cur; if (d > n / 2) d -= n; if (d < -n / 2) d += n; turn += d; cur = i;       // the short way round, and never back through the start
+    if (i === cur) return; cur = i; const j = Math.max(0, i);
     steps.forEach((li, k) => li.classList.toggle('on', k === i)); stops.forEach((g, k) => g.classList.toggle('on', k === i));
-    big.textContent = two(i); said.forEach((t, k) => { t.textContent = lines[i][k] || ''; }); arc.style.transform = `rotate(${-90 + (turn - 1) * 360 / n}deg)`;
+    big.textContent = two(j); said.forEach((t, k) => { t.textContent = lines[j][k] || ''; }); s.classList.toggle('idle', i < 0);
+  }
+  /* how far round the story has got, 0 to 1: the line is drawn that far, and every star it has reached stays lit */
+  function go(k) {
+    k = clamp(k); if (Math.abs(k - prog) < 0.0005) return; prog = k;
+    arc.setAttribute('stroke-dasharray', (k * LEN).toFixed(1) + ' ' + (LEN + 4).toFixed(1)); arc.style.visibility = k < 0.002 ? 'hidden' : '';
+    stops.forEach((g, i) => g.classList.toggle('done', k > 0.002 && k * n + 1e-6 >= i)); s.classList.toggle('full', k >= 0.999);
   }
   steps.forEach((li, i) => li.addEventListener('pointerenter', e => pointed(e, i)));
   /* the wheel holds on the screen for a stretch of scroll (the pin, held by the page's own sticky), and the scroll turns
      it: a step for each sixth of the way round. Where it holds: the whole panel in the middle of the room under the bar
      if it fits, else the wheel itself in the middle (the panel's top or foot never pulled into the room). The courier,
-     where it flies here, rides round the ring over the same stretch and lights each stop as it passes; elsewhere the
-     scroll lights them itself */
-  const pinEl = $('#flyPin'), panel = fig.closest('.fly'), pin = { on: false, s0: 0, s1: 0, top: 0, cx: 0, cy: 0, r: 0 }; let pinKey = '';
+     where it flies here, comes in from the margin on a closing spiral, rides once round the ring (lap: the part of the
+     hold that turn takes) lighting each star as it reaches it, and leaves the way it came; elsewhere the scroll turns
+     the wheel itself, over the whole of the hold */
+  const pinEl = $('#flyPin'), panel = fig.closest('.fly'), pin = { on: false, s0: 0, s1: 0, top: 0, cx: 0, cy: 0, r: 0, lap: [0, 1] }; let pinKey = '';
   function pinNow() {
     if (!pinEl || !panel || STILL) { pin.on = false; return pin; }
-    const vw = innerWidth, vh = innerHeight, navH = ($('#nav') || {}).offsetHeight || 64, ph = panel.offsetHeight, key = [vw, vh, navH, ph, fig.offsetWidth, pinEl.offsetTop].join();
+    const vw = innerWidth, vh = innerHeight, navH = ($('#nav') || {}).offsetHeight || 64, ph = panel.offsetHeight, key = [vw, vh, navH, ph, fig.offsetWidth, pinEl.offsetTop, document.documentElement.classList.contains('gl')].join();
     if (key === pinKey) return pin; pinKey = key;
     let fx = 0, fy = 0, q = fig; while (q && q !== panel) { fx += q.offsetLeft; fy += q.offsetTop; q = q.offsetParent; }
     const wx = fx + fig.offsetWidth / 2, wy = fy + fig.offsetHeight / 2, avail = vh - navH;
-    const top = ph <= avail - 24 ? navH + (avail - ph) / 2 : clamp(navH + avail / 2 - wy, vh - ph - 12, navH + 12), run = Math.round(vh * (vw < 900 ? 1.25 : 1.5));
+    const flown = vw >= 900 && document.documentElement.classList.contains('gl');      /* a courier flies it: room for its way in and its way out, either side of the turn */
+    const top = ph <= avail - 24 ? navH + (avail - ph) / 2 : clamp(navH + avail / 2 - wy, vh - ph - 12, navH + 12), run = Math.round(vh * (vw < 900 ? 1.25 : flown ? 2.15 : 1.5));
+    pin.lap = flown ? [0.5 / 2.15, 1.92 / 2.15] : [0, 1];
     pinEl.style.setProperty('--fly-top', top.toFixed(1) + 'px'); pinEl.style.setProperty('--fly-run', run + 'px');
     let px = pinEl.offsetLeft, py = pinEl.offsetTop; q = pinEl.offsetParent; while (q) { px += q.offsetLeft + q.clientLeft; py += q.offsetTop + q.clientTop; q = q.offsetParent; }   // where it stands on the page when not held
     py += parseFloat(getComputedStyle(panel).marginTop) || 0;
     Object.assign(pin, { on: true, top, s0: py - top, s1: py - top + run, cx: px + panel.offsetLeft + wx, cy: top + wy, r: R * fig.offsetWidth / S }); return pin;
   }
-  const scrollStep = () => { if (!pinNow().on || RIDES.fly.byCourier) return; const q = (scrollY - pin.s0) / Math.max(1, pin.s1 - pin.s0); story(q <= 0 ? 0 : q >= 1 ? n - 1 : Math.min(n - 1, Math.floor(timing(q) * n))); };
-  RIDES.fly = { svg: s, size: S, r: R, n, pin: pinNow, byCourier: false, at(i) { story(((i % n) + n) % n); } };
-  set(0); pinNow();
-  if (STILL) { steps.forEach(li => li.classList.add('on')); return; }
+  const scrollStep = () => { if (!pinNow().on || RIDES.fly.byCourier) return; const q = ((scrollY - pin.s0) / Math.max(1, pin.s1 - pin.s0) - pin.lap[0]) / (pin.lap[1] - pin.lap[0]), k = q <= 0 ? 0 : q >= 1 ? 1 : timing(q); go(k); story(Math.min(n - 1, Math.floor(k * n + 1e-6))); };
+  RIDES.fly = { svg: s, size: S, r: R, n, pin: pinNow, byCourier: false, at(i) { story(i < 0 ? -1 : Math.min(n - 1, i)); }, go };
+  set(0); go(0); pinNow();
+  if (STILL) { steps.forEach(li => li.classList.add('on')); go(1); return; }
   addEventListener('scroll', scrollStep, { passive: true }); addEventListener('resize', () => { pinKey = ''; scrollStep(); });
   if ('ResizeObserver' in window) new ResizeObserver(() => { pinKey = ''; pinNow(); }).observe(panel || fig);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { pinKey = ''; pinNow(); });
-  const tick = () => { if (pin.on) return; if (performance.now() - hold > 5000) set((cur + 1) % n); };     /* turns on its own only where it cannot hold */
+  const tick = () => { if (pin.on) return; if (performance.now() - hold > 5000) { const i = (Math.max(0, cur) + 1) % n; set(i); go(i ? i / n : 1); } };     /* turns on its own only where it cannot hold */
   if ('IntersectionObserver' in window) new IntersectionObserver(es => es.forEach(e => { clearInterval(timer); if (e.isIntersecting) timer = setInterval(tick, 2600); }), { threshold: 0.3 }).observe(fig); else timer = setInterval(tick, 2600);
 }
 

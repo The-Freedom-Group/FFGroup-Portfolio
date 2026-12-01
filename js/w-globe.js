@@ -217,7 +217,7 @@ export function createGlobe({ renderer, small, grade }) {
 
     /* day into night, and the way out: the glass, its rim and its glow fade together, so no empty circle is ever left behind */
     globeU.dusk.value = dusk; globeU.body.value = body; ball.visible = body > 0.003;
-    rimU.night.value = dusk; rimU.glow.value = body * lerp(0.7, 1, rise); rimU.line.value = body; rimU.grow.value = 1; rimU.thin.value = 1;
+    rimU.night.value = dusk; rimU.glow.value = body * lerp(0.7, 1, rise); rimU.line.value = 1 - span(pe, B + 0.012, B + 0.055);   /* (the rim's line a little ahead of the glass, so the last thing seen is never a bare circle) */ rimU.grow.value = 1; rimU.thin.value = 1;
     rimU.reach.value = Math.max(1.7, rimU.limb.value * rimU.grow.value * 1.08); rim.visible = rimU.line.value > 0.003 || rimU.glow.value > 0.003;
     tip.updateMatrixWorld(true);
 
