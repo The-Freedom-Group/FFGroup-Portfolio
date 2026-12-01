@@ -1,7 +1,7 @@
 /* The figures, drawn as SVG at the size they are shown (so the type never shrinks with the chart): revenue by year as a
    rising line, the three nested markets on their timelines, the eight channel plan with its year breakdown and data
    matrix, the line to 2036, the 2036 mix, how the mix shifts, and the flywheel. Colour follows the channel everywhere,
-   in the earlier portfolio's colours and order; the two direct channels are hatched and tagged "direct" wherever they
+   in one fixed colour and order; the two direct channels are tagged "direct" wherever they
    are listed, and every figure also names its channels in a legend, a tooltip and the matrix, never by colour alone.
    The site's one rocket (the courier, js/courier.js) flies the two lines in as they are scrolled through and parks at
    the last point: each line is handed to it in RIDES (its shape, and a way to show it drawn so far), and so are the
@@ -9,10 +9,14 @@
 import { $, $$, el, svg, clamp, lerp, easeOut, easeInOut, fmtCompact, fmtGBP, onSeen, STILL } from './kit.js';
 import { RIDES, lineAt, timing } from './courier.js';
 
-/* fixed order and colour for every channel: six marketplaces, then the two direct channels */
+/* fixed order and colour for every channel: six marketplaces, then the two direct channels. Eight solid colours, each a
+   clear step from every other one (every pair was measured, for full colour vision and for red-green colour blindness,
+   on the sheet's own dark ground): a strong blue, yellow, red-orange, green, cyan and lilac, a magenta pink, and the one
+   neutral, porcelain, for B2B. No channel is told by colour alone: each is named in a legend, a tooltip and the matrix.
+   ink: what is written on the colour where it is not the page's carbon */
 export const CHANNELS = [
-  { name: 'eBay', c: '#38a9ff' }, { name: 'Amazon', c: '#ffb020' }, { name: 'Temu', c: '#ff6a3d' }, { name: 'Shopify', c: '#2fe0a0' },
-  { name: 'TikTok Shop', c: '#22d3ee' }, { name: 'OnBuy', c: '#b79bff' }, { name: 'On Site Servicing', c: '#ff4fa3', direct: true }, { name: 'B2B', c: '#9aa6bd', direct: true }
+  { name: 'eBay', c: '#0e67ff', ink: '#fff' }, { name: 'Amazon', c: '#fdc816' }, { name: 'Temu', c: '#ed3b12' }, { name: 'Shopify', c: '#4ac076' },
+  { name: 'TikTok Shop', c: '#00d9fe' }, { name: 'OnBuy', c: '#b587fa' }, { name: 'On Site Servicing', c: '#fa1fb1', direct: true }, { name: 'B2B', c: '#f3eee0', direct: true }
 ];
 const chan = n => CHANNELS.find(c => c.name === n);
 const DIRECT_NOTE = 'Direct channel, not a marketplace';
@@ -35,11 +39,6 @@ function tween(dur, step, done) {
   let raf = 0, t0 = 0, dead = false;
   const f = now => { if (dead) return; if (!t0) t0 = now; const k = clamp((now - t0) / dur); step(k); if (k < 1) raf = requestAnimationFrame(f); else if (done) done(); };
   raf = requestAnimationFrame(f); return () => { dead = true; cancelAnimationFrame(raf); };
-}
-/* the direct channels' fill: the channel's colour under a light 45 degree stripe */
-function hatch(defs, id, colour) {
-  const p = svg('pattern', { id, patternUnits: 'userSpaceOnUse', width: 7, height: 7, patternTransform: 'rotate(45)' }, defs);
-  svg('rect', { width: 7, height: 7, fill: colour }, p); svg('rect', { width: 2.6, height: 7, fill: 'rgba(255,255,255,.5)' }, p); return 'url(#' + id + ')';
 }
 /* a column with its top rounded */
 function roundBar(x, y, w, h, r) {
@@ -78,7 +77,7 @@ function ride(id, fig, go) {
   return r;
 }
 
-/* one tooltip per figure. show(x, y, { head, sub, rows, note }): rows are { name, value, c, direct, tag }: direct hatches
+/* one tooltip per figure. show(x, y, { head, sub, rows, note }): rows are { name, value, c, direct, tag }: direct marks
    the row's colour key, tag writes "direct" after a channel's name. It keeps inside the window, and after a tap it stays
    until the next tap somewhere else. */
 let stuck = null;
@@ -168,7 +167,7 @@ function market(DATA) {
   $$('.mkp').forEach(panel => {
     const cfg = CFG[panel.dataset.mk], input = $('.runway-slider', panel), box = $('.runway-years', panel); if (!cfg || !input) return;
     const yrs = T.filter(d => !cfg.maxYear || d.year <= cfg.maxYear), n = yrs.length, r = k => $('[data-r="' + k + '"]', panel), track = $('.share-track', panel);
-    let cur = -1, glide = null, touched = false; const start = Math.max(0, yrs.findIndex(d => d.year === 2025));
+    let cur = -1, glide = null, touched = false; const start = Math.max(0, yrs.findIndex(d => d.year === M.nowYear));   // each timeline rests on the year it is now
     input.min = 0; input.max = (n - 1) * STEP; input.step = 1; track.setAttribute('role', 'img'); track.title = 'The bar is full at ' + cfg.barMax + '%';
     const ticks = yrs.map((d, i) => { const b = el('button', { type: 'button', tabindex: -1, style: '--p:' + (i / (n - 1)).toFixed(4), 'aria-label': 'Show ' + d.year, onclick: () => { touched = true; go(i); } }, el('span', { text: d.year }), el('span.s', { 'aria-hidden': 'true', text: '’' + String(d.year).slice(-2) })); box.append(b); return b; });
     function show(i) {
@@ -183,7 +182,7 @@ function market(DATA) {
     input.addEventListener('input', () => { touched = true; if (glide) { glide(); glide = null; } show(near()); });
     input.addEventListener('change', () => { const from = +input.value, to = cur * STEP; if (glide) glide(); glide = tween(from === to ? 0 : 180, k => { input.value = Math.round(lerp(from, to, easeOut(k))); }, () => { glide = null; }); });
     input.addEventListener('keydown', e => { const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 2, PageDown: -2 }[e.key]; const to = by ? cur + by : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : null; if (to === null) return; e.preventDefault(); touched = true; go(to, 160); });
-    /* it starts at the first year and walks to 2025 as the panel is first seen, so it is plain that it moves */
+    /* it starts at the first year and walks to this year as the panel is first seen, so it is plain that it moves */
     if (STILL) { input.value = start * STEP; show(start); } else { input.value = 0; show(0); onSeen(box, () => setTimeout(() => { if (!touched) go(start, 1100); }, 450)); }   // (the panel itself is already watched, for its own arrival)
   });
 }
@@ -198,7 +197,7 @@ function donut(fig, parts, centre, onHover, tip) {
     const a0 = a + Math.min(gap, sw / 4), a1 = a + sw - Math.min(gap, sw / 4), mid = a + sw / 2; a += sw; const large = a1 - a0 > Math.PI ? 1 : 0;
     const pt = (rad, ang) => (C + rad * Math.cos(ang)).toFixed(2) + ' ' + (C + rad * Math.sin(ang)).toFixed(2), d = `M${pt(R, a0)}A${R} ${R} 0 ${large} 1 ${pt(R, a1)}L${pt(r, a1)}A${r} ${r} 0 ${large} 0 ${pt(r, a0)}Z`;
     /* the part that is seen steps out when it is picked; the part that is felt stays where it was, so a thin neighbour can still be reached */
-    const path = svg('path', { d, fill: p.direct ? hatch(defs, 'dh' + (++uid), p.c) : p.c, class: 'seg' }, ink), hit = svg('path', { d, fill: 'transparent' }, hits);
+    const path = svg('path', { d, fill: p.c, class: 'seg' }, ink), hit = svg('path', { d, fill: 'transparent' }, hits);
     segs[p.name] = { path, dx: Math.cos(mid) * 5, dy: Math.sin(mid) * 5, p };
     inspect(hit, e => { onHover(p.name); tip.show(e.clientX, e.clientY, { head: p.name, rows: [{ name: centre.sub, value: fmtCompact(p.v), c: p.c, direct: p.direct }, { name: 'Share', value: share(p.v / total) }], note: p.direct ? DIRECT_NOTE : null }); }, () => { onHover(null); tip.hide(); });
   });
@@ -234,7 +233,7 @@ function plan(DATA) {
       if (st.on.has(s.name)) { if (st.on.size === 1) return; st.on.delete(s.name); } else st.on.add(s.name);
       e.currentTarget.setAttribute('aria-pressed', String(st.on.has(s.name))); layout(true); detail(); } }, el('i'), s.name));
   });
-  chips.append(el('span.key', { text: 'Hatched · direct, not a marketplace' }));
+  chips.append(el('span.key', { text: 'Dashed · direct, not a marketplace' }));
   $$('#planMode button').forEach(b => b.addEventListener('click', () => { if (st.mode === b.dataset.mode) return; st.mode = b.dataset.mode; $$('#planMode button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); layout(true); }));
 
   let W = 0, H = 0, G = null, cur = {}, capY = [], stop = null, entered = STILL;
@@ -243,7 +242,7 @@ function plan(DATA) {
     if (stop) stop(); stop = null; tip.hide(); $$('svg', fig).forEach(s => s.remove());
     const w = W, h = H, small = w < 520, L = small ? 40 : 54, R = 4, T = 40, B = 46, ih = h - T - B, band = (w - L - R) / n;
     const s = svg('svg', { viewBox: `0 0 ${w} ${h}`, width: w, height: h, role: 'presentation', class: small ? 'sm' : null }); fig.prepend(s); const defs = svg('defs', null, s);
-    const fill = Object.fromEntries(series.map(a => [a.name, a.direct ? hatch(defs, 'ph' + (++uid), a.c) : a.c])), axis = svg('g', { class: 'axis' }, s);
+    const fill = Object.fromEntries(series.map(a => [a.name, a.c])), axis = svg('g', { class: 'axis' }, s);
     const cols = P.years.map((yr, i) => {
       const cx = L + band * i + band / 2, g = svg('g', { class: 'col', tabindex: 0, role: 'button', 'data-cursor': '' }, s);
       svg('rect', { x: L + band * i + 3, y: T - 30, width: band - 6, height: ih + 30 + B - 4, rx: 6, class: 'colbg' }, g);
@@ -394,7 +393,7 @@ function mix2036(DATA) {
   [2026, 2030, 2036].forEach(yr => {
     const ps = CHANNELS.map(c => ({ ...c, v: yr === 2036 ? P36.channels.find(x => x.name === c.name).value : P.channels.find(x => x.name === c.name).values[P.years.indexOf(yr)] })), tot = ps.reduce((a, p) => a + p.v, 0);
     const bar = el('div.bar', { role: 'img', 'aria-label': yr + ' channel share: ' + ps.map(p => p.name + ' ' + share(p.v / tot)).join(', ') }, ps.map(p => {
-      const f = p.v / tot, seg = el('i' + (p.direct ? '.direct' : ''), { style: '--c:' + p.c + ';flex-grow:' + (f * 1000).toFixed(2) }, p.direct ? null : el('span', { text: Math.round(f * 100) + '%' }));
+      const f = p.v / tot, seg = el('i' + (p.direct ? '.direct' : ''), { style: '--c:' + p.c + (p.ink ? ';--ink:' + p.ink : '') + ';flex-grow:' + (f * 1000).toFixed(2) }, el('span', { text: Math.round(f * 100) + '%' }));
       inspect(seg, e => tip.show(e.clientX, e.clientY, { head: p.name + ' · ' + yr, rows: [{ name: 'Revenue', value: fmtCompact(p.v), c: p.c, direct: p.direct }, { name: 'Share', value: share(f) }], note: p.direct ? DIRECT_NOTE : null }), tip.hide); segs.push(seg); return seg; }));
     box.append(el('div.row', null, el('b', { text: yr }), bar, el('span', { text: fmtCompact(tot) })));
   });

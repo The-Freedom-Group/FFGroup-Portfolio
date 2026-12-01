@@ -237,6 +237,7 @@ function frame(now) {
   let theme = under.sec.classList.contains('night') ? 'night' : under.theme; if (under.id === 'focus' && GL) theme = under.p > 0.028 ? 'light' : 'dark'; if (!GL && theme === 'dark') theme = 'night';
   { const end = sections[sections.length - 1]; if (syS + vh > end.top + end.h + 2) theme = 'night'; }   // past the last scene its stage slides up under the bar as the footer comes in: the bar goes solid
   if (theme !== navTheme) { navTheme = theme; body.dataset.nav = theme; }
+  if (under.id !== body.dataset.under) body.dataset.under = under.id;                                   // which part is under the bar: a light one lends the bar its own colour
   railFrame(sy);
   if (GL) drive();
   if (journey) journey.frame(vh);

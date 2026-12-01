@@ -1,8 +1,8 @@
 /* The expansion map: the group's own globe, as the logo draws it (hot pink sea, white land, a soft pink glow round it).
    It rises out of the white sheet the market ends on, turns once in daylight, then night falls across it from the right:
    the sheet goes dark, the globe becomes dark glass with a glowing rim, and the nine territories arrive in order of their
-   distance from Bury as the globe turns east to face them. At the end the glass clears, the rim is left as a ring, and
-   the ring opens out and is gone, leaving the night sky the growth plan stands in.
+   distance from Bury as the globe turns east to face them. At the end the globe goes as one thing, glass, rim and glow
+   together (no ring is left standing on its own), leaving the night sky the growth plan stands in.
    Everything here is a function of how far through the scene the scroll is, so it runs the same forwards and backwards.
    It never uses the Earth's clouds or city lights: the water map cuts land from sea, and the land takes its relief and tone
    from the height and day maps the planets use.
@@ -215,9 +215,9 @@ export function createGlobe({ renderer, small, grade }) {
     yaw = fresh ? want : yaw + d * (1 - Math.exp(-dt * 7)); spin.rotation.y = yaw;
     tip.rotation.x = lerp(TILT, TILT_NIGHT, dusk);                                 // it nods a little further as night falls, so the territories sit across the middle of it
 
-    /* day into night, and the way out: the glass clears, the rim is left as a ring, the ring opens and goes */
+    /* day into night, and the way out: the glass, its rim and its glow fade together, so no empty circle is ever left behind */
     globeU.dusk.value = dusk; globeU.body.value = body; ball.visible = body > 0.003;
-    rimU.night.value = dusk; rimU.glow.value = (1 - span(pe, B + 0.045, B + 0.1)) * lerp(0.7, 1, rise); rimU.line.value = 1 - ringOut; rimU.grow.value = 1 + 0.7 * ringOut * ringOut; rimU.thin.value = 1 - 0.6 * ringOut;
+    rimU.night.value = dusk; rimU.glow.value = body * lerp(0.7, 1, rise); rimU.line.value = body; rimU.grow.value = 1; rimU.thin.value = 1;
     rimU.reach.value = Math.max(1.7, rimU.limb.value * rimU.grow.value * 1.08); rim.visible = rimU.line.value > 0.003 || rimU.glow.value > 0.003;
     tip.updateMatrixWorld(true);
 
