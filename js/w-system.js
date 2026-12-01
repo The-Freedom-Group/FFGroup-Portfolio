@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 
 const DEG = Math.PI / 180;
-export const SYS_EL = 14 * DEG;                                      // how far above the plane of the rings the system is seen from
+export const SYS_EL = 19 * DEG;                                      // how far above the plane of the rings the system is seen from
 /* each ring's far side, as a height above the middle of Enterprise in Enterprise radii: every ring runs through the globe
    (as the orbit does in the logo), each further back than the one inside it, enough that their far sides stand apart
    behind it as their near sides do in front (never crossing, never bunched into one line) */
@@ -22,9 +22,9 @@ const APEX = [0, 0.15, 0.3, 0.45, 0.6];
 export const YEARS = [['2026', 1.55], ['2027', 1.75], ['2028', 1.75], ['2029', -2.0], ['2030+', -2.05]];
 /* the worlds: which ring, how big beside Enterprise (as on the old map), and the company colour its lane ends in */
 export const SYS_WORLDS = {
-  global: { ring: 0, size: 0.585, colour: '#38a9ff', at: 'global' }, facilities: { ring: 1, size: 0.555, colour: '#2fe0a0', at: 'facilities' }, distribution: { ring: 2, size: 0.53, colour: '#ff6a3d', at: 'distribution' },
-  form: { ring: 3, size: 0.38, colour: '#d7b35f', at: 'future29', pair: -1 }, freight: { ring: 3, size: 0.47, colour: '#d7b35f', at: 'future29', pair: 1 },
-  fly: { ring: 4, size: 0.43, colour: '#a487df', at: 'future30', pair: -1 }, fuel: { ring: 4, size: 0.35, colour: '#a487df', at: 'future30', pair: 1 }
+  global: { ring: 0, size: 0.66, colour: '#38a9ff', at: 'global' }, facilities: { ring: 1, size: 0.625, colour: '#2fe0a0', at: 'facilities' }, distribution: { ring: 2, size: 0.6, colour: '#ff6a3d', at: 'distribution' },
+  form: { ring: 3, size: 0.43, colour: '#d7b35f', at: 'future29', pair: -1 }, freight: { ring: 3, size: 0.53, colour: '#d7b35f', at: 'future29', pair: 1 },
+  fly: { ring: 4, size: 0.485, colour: '#a487df', at: 'future30', pair: -1 }, fuel: { ring: 4, size: 0.4, colour: '#a487df', at: 'future30', pair: 1 }
 };
 
 /* The colour to hand the renderer so that the screen shows `hex` once the film finish has been through it (post.js: its
