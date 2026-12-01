@@ -10,7 +10,7 @@ import { $, $$, el, svg, clamp, counters, onSeen, STILL } from './kit.js';
    the picture the middle of the face sits (%), FACE_IN how far to close in for a round one */
 const FACES = { 'Tom Letcher': 'tom', 'Jojo Williams': 'jojo', 'Dylan Griffiths': 'dylan', 'Harrison Duckworth': 'harrison', 'Billy Kelly': 'billy', 'Elliot Saxon': 'elliot',
   'Josh Okolanji': 'josh', 'Bill Nebo': 'bill', 'Gabriel Mroczek': 'gabriel', 'Callum': 'callum', 'Peter': 'peter' };
-const FACE_AT = 49, FACE_IN = 1.5;
+const FACE_AT = 49, FACE_IN = 1.5;                             // (the ?v on a portrait's address is so that nobody is shown an earlier picture under the new crop: raise it when the portraits are remade)
 /* a partner's own logo, shown in place of initials: file in assets/people and the ground it was drawn for */
 const LOGOS = { 'Ecommerce Intelligence': ['ecommerce-intelligence.webp', 'light'], 'Pivotal Design Agency': ['pivotal.png', 'dark'] };
 
@@ -71,7 +71,7 @@ export function initCrew(DATA) {
   /* a round face, a logo or initials, in a ring of the division's colour */
   function face(p) {
     const f = FACES[p.name], l = LOGOS[p.name], a = el('span.face' + (l ? '.logo.' + l[1] : ''), { 'aria-hidden': 'true' });
-    if (f) a.append(el('img', { src: 'assets/people/' + f + '.jpg', alt: '', loading: 'lazy', decoding: 'async', style: `width:${FACE_IN * 100}%;transform:translate(-50%,-${FACE_AT}%)` }));
+    if (f) a.append(el('img', { src: 'assets/people/' + f + '.jpg?v=2', alt: '', loading: 'lazy', decoding: 'async', style: `width:${FACE_IN * 100}%;transform:translate(-50%,-${FACE_AT}%)` }));
     else if (l) a.append(el('img', { src: 'assets/people/' + l[0], alt: '', loading: 'lazy', decoding: 'async' }));
     else a.textContent = initials(p.name);
     return a;
@@ -79,7 +79,7 @@ export function initCrew(DATA) {
   /* the same person at full length, for the detail */
   function portrait(p) {
     const f = FACES[p.name], l = LOGOS[p.name];
-    return el('span.av' + (l ? '.logo.' + l[1] : f ? '' : '.none'), { 'aria-hidden': 'true' }, f ? el('img', { src: 'assets/people/' + f + '.jpg', alt: '', width: 540, height: 720, decoding: 'async' }) : l ? el('img', { src: 'assets/people/' + l[0], alt: '', decoding: 'async' }) : initials(p.name));
+    return el('span.av' + (l ? '.logo.' + l[1] : f ? '' : '.none'), { 'aria-hidden': 'true' }, f ? el('img', { src: 'assets/people/' + f + '.jpg?v=2', alt: '', width: 540, height: 720, decoding: 'async' }) : l ? el('img', { src: 'assets/people/' + l[0], alt: '', decoding: 'async' }) : initials(p.name));
   }
   const tagPill = p => p.tag ? el('span.pill' + (p.tagKind === 'win' ? '.win' : ''), { text: p.tag }) : null;
   const typePill = p => el('span.pill.acc', null, mark(p.type), p.type);

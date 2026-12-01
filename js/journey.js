@@ -9,9 +9,9 @@ const dated = d => d.replace(/^(.+?)\s+(\d{4})$/, '$1 · $2');
 
 export function initJourney(DATA) {
   const list = $('#chapters'); if (!list) return null;
-  const decks = [];
+  const decks = [], PV = '?v=2';                                     // the photographs' own version: raised when they are remade, so nobody is shown an earlier copy
 
-  DATA.chapters.forEach(c => {
+  DATA.chapters.forEach(c => { c.photos = c.photos.map(p => p + PV);
     const n = c.photos.length; const deck = el('div.deck' + (n === 1 ? '.one' : ''));
     const shots = c.photos.map((src, i) => {
       const alt = n > 1 ? c.alt + ' (photo ' + (i + 1) + ' of ' + n + ')' : c.alt;
