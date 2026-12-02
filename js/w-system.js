@@ -197,6 +197,11 @@ float n1(float x){ float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f)
 float h2(vec2 v){ return fract(sin(dot(v, vec2(127.1, 311.7))) * 43758.5453); }
 float n2(vec2 x){ vec2 i = floor(x), f = fract(x); f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
 float sm(float a, float b, float x){ return smoothstep(a, b, x); }
+/* the sparks a blast throws: N of them to a radian, each flung its own distance, a bright head and a short tail behind it */
+float sparks(float a, float r, float detE, float m, float pr, float N, float seed){
+  float cell = floor(a * N + 40.0), ca = (cell - 40.0 + 0.5) / N, sr = hash(cell * 1.7 + seed);
+  float sd = pow(detE, 0.85) * (0.2 + 0.95 * sr) * 1.15, tail = 0.014 + 0.07 * sr * (1.0 - detE * 0.5);
+  return sm(2.4 * pr / m, 0.6 * pr / m, abs(a - ca) * r) * sm(tail, 0.0, sd - r) * step(r, sd) * (0.3 + 0.7 * hash(cell * 5.3 + seed)); }
 void main(){
   float m = min(res.x, res.y); vec2 q = (gl_FragCoord.xy - c0) / m; float r = length(q), a = atan(q.y, q.x);
   float ignite = sm(0.005, 0.12, p), burn = ignite * sm(0.07, 0.28, p), collapse = sm(0.28, 0.35, p);
@@ -208,24 +213,20 @@ void main(){
   if (pre > 0.01) {
     float rc = (0.012 + 0.02 * ignite + 0.05 * burn) * (1.0 + 0.04 * sin(burn * 21.0) + 0.02 * sin(burn * 43.0 + 2.0)) * (1.0 - 0.6 * collapse);
     float heat = (0.45 * ignite + 0.55 * burn + 0.9 * collapse) * pre;
-    float core = exp(-r * r / (rc * rc * 0.5)), halo = exp(-r / (rc * 1.3));
+    float core = exp(-r * r / (rc * rc * 0.3)), halo = exp(-r / (rc * 1.3));
     float rays = pow(n1(a * 16.0 + burn * 2.0) * n1(a * 41.0 - p * 6.0 + 7.0), 1.6) * exp(-r / (rc * 1.15)) * sm(rc * 0.4, rc * 1.3, r);
     float cross = pow(abs(cos((a - 0.26) * 2.0)), 240.0) * exp(-r / (rc * 1.9));
-    col += (mix(rose, white, 0.7) * core * 2.4 + pink * halo * 0.9 + mix(pink, rose, 0.5) * rays * 2.0 + rose * cross * 0.9) * heat;      // white only at its heart; its rays and its cross are the group's pink
+    col += (mix(rose, white, 0.5) * core * 2.2 + pink * halo * 0.9 + mix(pink, rose, 0.5) * rays * 2.0 + rose * cross * 0.9) * heat;      // white only at its heart; its rays and its cross are the group's pink
   }
   /* the flash, and its flare along the horizon */
-  if (fl > 0.01) { float streak = exp(-abs(q.y) / 0.0045) * exp(-q.x * q.x / 0.2); col += mix(mix(pink, rose, 0.6), white, 0.7 * exp(-r * r / 0.012)) * fl * (0.07 + 0.5 * exp(-r / 0.36) + streak * 2.6 + exp(-r * r / 0.014) * 1.7); }   // pink light that falls away from the star (not a flat white screen), white only at its heart
-  /* the blast: two shells, the gas inside them, the sparks */
+  if (fl > 0.01) { float streak = exp(-abs(q.y) / 0.0045) * exp(-q.x * q.x / 0.2); col += mix(mix(pink, rose, 0.6), white, 0.5 * exp(-r * r / 0.004)) * fl * (0.06 + 0.5 * exp(-r / 0.36) + streak * 1.5 + exp(-r * r / 0.006) * 1.2); }   // pink light that falls away from the star (not a flat white screen), white only at its heart
+  /* the blast: the gas it lights, and the sparks it throws (no shell is drawn: a ring of any kind is what this is not to be) */
   if (det > 0.0 && det < 1.0) {
-    float rsh = 0.05 + pow(detE, 0.8) * 1.18, fade = 1.0 - det, w1 = 0.006 + 0.02 * detE;
-    float s1 = exp(-pow((r - rsh) / w1, 2.0)) * (0.5 + 0.7 * n1(a * 9.0 + 3.0) + 1.6 * pow(n1(a * 46.0 + 1.3), 5.0)) + exp(-pow((r - rsh) / (w1 * 4.0), 2.0)) * 0.16;
-    float s2 = exp(-pow((r - rsh * 0.68) / (w1 * 0.8), 2.0)) * (0.35 + 0.7 * n1(a * 7.0 + 11.0 - detE) + 1.2 * pow(n1(a * 38.0 + 5.1), 5.0));
+    float rsh = 0.05 + pow(detE, 0.8) * 1.18, fade = pow(1.0 - det, 1.4);
     vec2 g1 = q * 2.6 / (0.25 + rsh), g2 = mat2(0.8, -0.6, 0.6, 0.8) * g1 * 2.03 + 7.3;
     float gas = sm(rsh, rsh * 0.1, r) * sin(det * 3.14159) * (0.5 * n2(g1 + 3.0) + 0.3 * n2(g2) + 0.2 * n2(mat2(0.8, -0.6, 0.6, 0.8) * g2 * 2.1 + 1.7));
-    float cell = floor(a * 11.459 + 40.0), ca = (cell - 40.0 + 0.5) / 11.459, sr = hash(cell * 1.7 + 3.0);
-    float sd = pow(detE, 0.85) * (0.2 + 0.95 * sr) * 1.15, tail = 0.012 + 0.05 * sr * (1.0 - detE * 0.5);
-    float spark = sm(2.4 * pr / m, 0.6 * pr / m, abs(a - ca) * r) * sm(tail, 0.0, sd - r) * step(r, sd) * (0.3 + 0.7 * hash(cell * 5.3));
-    col += (mix(pink, rose, 0.45) * s1 * 1.25 + pink * s2 * 0.95) * fade * 1.15 + pink * gas * (0.03 + 0.1 * r / rsh) + mix(rose, pink, sr) * spark * fade * 1.7;      // the shells and the sparks pink, never white rings
+    float spark = sparks(a, r, detE, m, pr, 11.459, 3.0) + 0.7 * sparks(a, r, detE * 0.86, m, pr, 19.099, 8.0);
+    col += pink * gas * (0.05 + 0.13 * r / rsh) + mix(rose, pink, 0.4) * spark * fade * 2.0;      // the shells and the sparks pink, never white rings
   }
   /* what is left: the newborn star, drifting to where the system will stand */
   float born = sm(0.5, 0.7, p) * (1.0 - sm(0.86, 1.0, p));

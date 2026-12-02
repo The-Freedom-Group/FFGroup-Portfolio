@@ -8,7 +8,7 @@ One page that tells the investment story from top to bottom:
 | | Part | What is on it |
 |---|---|---|
 | 00 | Start | The group's mark, alive: the pink globe on its orbit. The headline and three proof figures. |
-| 01 | The system | The opening is pulled away to a point, a nova, and the group builds itself as a hierarchy of worlds: Enterprise at the top, each company arriving on its ring with its lane and its cards, until the whole map is on screen. Then a dive at Freedom Global through cloud to the investment focus. |
+| 01 | The system | The warp: the first screen falls into the mark's own orbit, the orbit turns to face the viewer and the view goes through it, down a tunnel of light, to a nova; and the group builds itself as a hierarchy of worlds: Enterprise at the top, each company arriving on its ring with its lane and its cards, until the whole map is on screen. Then a dive at Freedom Global through cloud to the investment focus. |
 | 02 | The journey | Twenty-one chapters, March 2019 to August 2026, each with its own photographs and the full text behind "Read the chapter". |
 | 03 | Traction | Revenue by year with the channel split, the growth multiples, four evidence pillars. |
 | 04 | The market | Three nested markets, one year at a time. |
@@ -44,15 +44,18 @@ No build step and no dependencies to install: plain HTML, CSS and JavaScript mod
   world and the chrome where the story is.
 - `js/journey.js`, `js/charts.js`, `js/crew.js` · the chapters, the figures (SVG drawn at the size shown), the team.
 - `js/sysmap.js` · the opening and the system as the page drives them: one timeline read from the scroll (the opening
-  pulled away, the nova, then a beat for each ring, heading, lane, world and card), which company is the bright one, and
+  swallowed by its own ring and flown through, the nova, then a beat for each ring, heading, lane, world and card), which company is the bright one, and
   the place the layout gives each world.
 - `js/world.js` · the renderer and the film finish; `js/w-orbit.js` (mark, system, night sky), `js/w-system.js`
   (the system's rings, lanes and nova, and the sums that put each world on its ring where the page has room for it),
   `js/w-clouds.js` (the cloud on the way down and the way up), `js/w-pad.js` (the evening sky behind the last three
   parts, the launch pad, the rocket's arrival and the burn), `js/w-hq.js` (Freedom Fire's headquarters beside the pad: Unit 19
   at night, with the company's own mark on its sign).
-- `js/courier.js` · the one rocket. Its drawing (the launch rocket in two dimensions: also the handle on the progress
-  rail and the rocket that leads the two chart lines), and the courier that flies the story on a layer of its own, from
+- `js/rocket3d.js` · the small rocket as a model, drawn live into a canvas of its own: lit from a fixed place on the
+  screen, rolling into its turns, its flames three sheets of light. It is what the first screen, the courier and the rail
+  show wherever WebGL runs.
+- `js/courier.js` · the one rocket. Its flat drawing (the launch rocket in two dimensions: shown only where the model
+  cannot be), and the courier that flies the story on a layer of its own, from
   its launch out of Enterprise to the top of the screen over the pad, where the launch rocket comes down in its place.
   The page moves a target along a route measured from the layout; the rocket chases it.
 - `js/w-globe.js` · the expansion map's own globe: the logo's pink with white land, cut from the water map alone (never

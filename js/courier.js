@@ -221,7 +221,7 @@ export function createCourier({ byId, sys, mapSpan = [0.44, 0.895] }) {
   const layer = el('div', { id: 'courier', 'aria-hidden': 'true' }), ship = el('div.cr'), pic = svg('svg', { viewBox: `${-ART.w / 2} -1 ${ART.w} ${ART.len + 2}`, class: 'rk' }, ship);
   const flameEl = rocketArt(pic, { trail: true }); layer.append(ship); document.body.append(layer); RIDES.live = true;
   /* the way it has just come: a soft ribbon from its engines, under it (three strokes, the brightest the shortest, so it thins and fades toward its end) */
-  const trailEl = svg('svg', { class: 'cr-trail' }), trailP = [['#ff2d8d', 0.14, 1, 0.2], ['#ff74b8', 0.28, 0.62, 0.11], ['#ffe0ee', 0.62, 0.34, 0.045]].map(([c, o, part, w]) => ({ part, w, last: '', el: svg('path', { fill: 'none', stroke: c, 'stroke-opacity': o, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, trailEl) }));
+  const trailEl = svg('svg', { class: 'cr-trail' }), trailP = [['#ff2d8d', 0.1, 1, 0.075], ['#ff74b8', 0.2, 0.6, 0.036], ['#ffe6f1', 0.5, 0.3, 0.014]].map(([c, o, part, w]) => ({ part, w, last: '', el: svg('path', { fill: 'none', stroke: c, 'stroke-opacity': o, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, trailEl) }));
   layer.prepend(trailEl);
   const canClip = !!(window.CSS && CSS.supports && CSS.supports('clip-path', 'path(evenodd, "M0 0H1V1Z")'));
   const A = byId.top, B = byId.system, F = byId.focus, J = byId.journey, M = byId.map, R = byId.raise, L = byId.liftoff;
@@ -707,6 +707,8 @@ export function createCourier({ byId, sys, mapSpan = [0.44, 0.895] }) {
   let sE = null, lastE = 0, revWant = 0, revMix = 0, contOff = null, lastPose = null, lays = 0, why = '';
   const pose = { x: 0, y: 0, ang: DOWN, len: 40, alpha: 0, flame: 0.55, bank: 0, s: 0, phase: '' };
   let wShown = false, wTr = '', wOp = -1, wFlame = -1, wClip = '', wCut = -1;
+  /* the model (rocket3d.js), once it is ready: how far it is rolled, how far its nose is turned toward the viewer, and the clock its flames flicker by */
+  let r3 = null, roll3 = 0.55, pitch3 = 0.06, tick3 = 0; const P3 = {};
   function hideShip() { if (wShown) { wShown = false; ship.style.visibility = 'hidden'; } }
   /* the layout changed: the route is laid again. A rocket on the screen is carried from where it was onto the new route
      over the next stretch of scroll (or, if the page is still, in under a second), never jumped there */
@@ -747,6 +749,10 @@ export function createCourier({ byId, sys, mapSpan = [0.44, 0.895] }) {
     const len = PO.len, m = len * 0.5 + 4, right = Math.min(vw, railX < 1e4 ? railX - 6 : vw);
     if (PO.free < 1) { x = lerp(fenceAxis(x, m, right - m), x, PO.free); y = lerp(fenceAxis(y, navH + 4 + m, vh - m), y, PO.free); }
     const ang = wrap(h + PI * revMix);
+    /* in three dimensions: it rolls into a turn (and shows a little of its far side at rest); where the route brings it
+       nearer (it grows) its nose comes round toward the viewer, and away as it goes */
+    if (r3) { let dl = 0; const l1 = sample(s + 10, P3) ? P3.len : len, l0 = sample(s - 10, P3) ? P3.len : len; dl = (l1 - l0) / 20;
+      roll3 = 0.55 + lean * 3.4 + 0.2 * Math.sin(s * 0.0021); pitch3 = 0.06 + clamp(Math.atan2(dl / Math.max(10, len) * 420, Math.max(0.2, pace)), -0.6, 0.6) * (1 - 2 * revMix); tick3 = s * 0.0042; }
     pose.x = x; pose.y = y; pose.ang = ang; pose.len = len; pose.alpha = PO.a; pose.flame = fl; pose.bank = lean; pose.s = s; pose.phase = PO.P.name;
     lastPose = { rx: PO.x + (contOff ? contOff.dx * keep : 0), ry: PO.y + (contOff ? contOff.dy * keep : 0), alpha: PO.a, s };
     draw(x, y, ang, lean, len, PO.a, fl, PO, PO.cut);
@@ -785,7 +791,7 @@ export function createCourier({ byId, sys, mapSpan = [0.44, 0.895] }) {
   /* no flight (still, or no world): it stands at the head of a chart's line, wherever the scroll has drawn it to, or at
      the head of the journey's line; no flame */
   function flatFrame(sy) {
-    sE = null; revMix = revWant = 0; lastPose = null;
+    sE = null; revMix = revWant = 0; lastPose = null; roll3 = 0.55; pitch3 = 0.06; tick3 = 0.3;
     for (const P of rides) P.R.go(STILL ? 1 : P.k(sy));
     for (const P of rides) { if (sy < P.s0 || sy > Math.max(P.b, P.s1)) continue;
       const s = STILL ? P.s1 : clamp(sy, P.s0, P.s1); P.at(s, PO); const y = PO.y + s - sy;
@@ -799,7 +805,9 @@ export function createCourier({ byId, sys, mapSpan = [0.44, 0.895] }) {
   /* one transform; the flame's length, the opacity and the cuts only when they change */
   function draw(px, py, ang, bank, len, alpha, flame, hid, cutY) {
     if (alpha < 0.004) { hideShip(); return; }
-    const k = len / BODY, roll = (1 - Math.abs(bank) * 0.5) * (1 - 0.3 * Math.sin(PI * revMix)), rot = ang + bank * 0.5;   /* roll: it leans into a turn, and rolls as it turns round */
+    const three = !!r3 && !r3.dead && !r3.hero;                     // the model draws it (unless the first screen's rocket has the canvas just now)
+    const k = len / BODY, roll = three ? 1 : (1 - Math.abs(bank) * 0.5) * (1 - 0.3 * Math.sin(PI * revMix)), rot = ang + bank * 0.5;   /* roll: it leans into a turn, and rolls as it turns round (the flat drawing is squeezed; the model really rolls) */
+    if (three) { r3.mount(ship); r3.draw({ head: rot, roll: roll3 + PI * revMix, pitch: pitch3, flame, t: tick3 }); }
     const tr = `translate3d(${px.toFixed(2)}px,${py.toFixed(2)}px,0) rotate(${(rot * 180 / PI + 90).toFixed(2)}deg) scale(${(k * roll).toFixed(4)},${k.toFixed(4)})`;
     if (tr !== wTr) { wTr = tr; ship.style.transform = tr; }
     if (!wShown) { wShown = true; ship.style.visibility = 'visible'; }
@@ -820,7 +828,9 @@ export function createCourier({ byId, sys, mapSpan = [0.44, 0.895] }) {
   /* for checking: the pose the route gives at a scroll (the reading a frame makes there, before it is carried with the
      page or fenced), and the route's phases */
   function probe(s) { if (!route.length) return null; sample(s, PA); return { s, phase: PA.P.name, x: PA.x, y: PA.y, len: PA.len, a: PA.a, g: PA.g, free: PA.free, ang: heading(s) }; }
-  return { frame, soil, probe,
+  /* the model has arrived: it takes the flat drawing's place */
+  function use3d(r) { r3 = r; wTr = ''; }
+  return { frame, soil, probe, use3d,
     phases: () => route.map(p => ({ name: p.name, s0: Math.round(p.s0), s1: Math.round(p.s1) })),
     peek: () => ({ s: sE, x: pose.x, y: pose.y, ang: pose.ang, len: pose.len, alpha: wShown ? pose.alpha : 0, flame: pose.flame, bank: pose.bank, rev: revMix, phase: pose.phase, shown: wShown, lays, why, clip: wClip !== '', cut: wCut }) };
 }

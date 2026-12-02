@@ -1,8 +1,9 @@
 /* The opening and the system, as the page drives them. One timeline, read from the scroll and nothing else, so it runs
    the same forwards, backwards and from a jump:
-   - the opening is pulled away: the whole first screen (the mark, the headline, the three figures) is one plane in the
-     world; it tips back and shrinks to a point where the mark's orbit was, the figures flying off it as it goes;
-   - a nova at that point, and out of it Freedom Group Enterprise, small, low in the middle of the screen;
+   - the opening is swallowed: the first screen's parts (the headline, the figures, the mark's letters, its globe and
+     bodies) fall into the mark's own orbit; the orbit then turns to face the viewer, comes to the middle of the screen,
+     and the view goes through it, down a tunnel of light (w-orbit.js, post.js);
+   - a nova at the tunnel's far end, and out of it Freedom Group Enterprise, small, low in the middle of the screen;
    - then one beat at a time: the planet rises to the top centre, the heading and the four figures arrive, and each
      company comes in turn: its lane from Enterprise, its world with its orbit ring growing out of it, its year, its cards;
    - the whole map holds, then the dive at Freedom Global begins.
@@ -68,21 +69,26 @@ export function initSystem({ byId, onStep }) {
      hard and growing smaller but never stretched, until it is swallowed whole by the hole (it comes out of the new planet after the nova) */
   const hrk = el('div.hero-rk', { 'aria-hidden': 'true' }), hpic = svg('svg', { viewBox: `${-ART.w / 2} -1 ${ART.w} ${ART.len + 2}`, class: 'rk burn' }, hrk), hflame = rocketArt(hpic, { trail: true });
   mark.append(hrk);
-  const HR = { tr: '', op: -1, f: -1, clip: '', th0: 2.35 };
+  const HR = { tr: '', op: -1, f: -1, clip: '', th0: 2.35 }; let r3 = null;   // r3: the model (rocket3d.js), once it is ready
+  /* the orbit is a circle seen at a tilt (its short axis over its long): on the half that passes the globe the rocket is
+     on the far side of it, so it comes toward the viewer round one end and goes away round the other */
+  const TILT = Math.sqrt(1 - (ORB.b / ORB.a) * (ORB.b / ORB.a));
   const orbAt = (th, s, mw, o) => { const lx = Math.cos(th), ly = -Math.sin(th) * ORB.b / ORB.a, c = Math.cos(ORB.lean), n = Math.sin(ORB.lean), A = ORB.a * mw * s;
     o.x = ORBIT_C[0] * mw + A * (lx * c - ly * n); o.y = ORBIT_C[1] * mw - A * (lx * n + ly * c); return o; };
   const q0 = { x: 0, y: 0 }, q1 = { x: 0, y: 0 };
   function heroRocket(bh) {
     const mw = S.markW; if (!mw) return;
-    const t = performance.now() / 1000, pe = clamp((bh - 0.03) / 0.8), fall = pe * pe, s = 1 - fall * 0.94;
+    const t = performance.now() / 1000, pe = clamp((bh - 0.02) / 0.4), fall = pe * pe, s = 1 - fall * 0.94;
     const th = STILL ? HR.th0 : HR.th0 - t * 0.34 - fall * 7.5 - pe * 1.2;          // a lap in about eighteen seconds; more turns the further it falls
     orbAt(th, s, mw, q0); orbAt(th - 0.03, s * (1 - 0.03 * (0.2 + pe * 2.4)), mw, q1);
-    const ang = Math.atan2(q1.y - q0.y, q1.x - q0.x), k = mw * 0.088 / 96, sx = k * (1 - 0.8 * fall), sy = sx;
+    const depth = r3 ? -Math.sin(th) * TILT : 0;                                     // toward the viewer: 1 at its nearest
+    const ang = Math.atan2(q1.y - q0.y, q1.x - q0.x), k = mw * 0.088 / 96, sx = k * (1 - 0.8 * fall) * (1 + 0.13 * depth), sy = sx;
     const tr = `translate3d(${q0.x.toFixed(1)}px,${q0.y.toFixed(1)}px,0) rotate(${(ang * 180 / Math.PI + 90).toFixed(2)}deg) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
     if (tr !== HR.tr) { HR.tr = tr; hrk.style.transform = tr; }
     const op = Math.round(clamp(1 - span(pe, 0.7, 0.93)) * 50) / 50; if (op !== HR.op) { HR.op = op; hrk.style.opacity = op; hrk.style.visibility = op < 0.02 ? 'hidden' : ''; }
     const fk = STILL || motionMQ.matches ? 1 : 1 + 0.05 * Math.sin(t * 41) + 0.03 * Math.sin(t * 67 + 1);   // the flame flickers (in the frame it is already drawn in, not by an animation of its own)
     const f = Math.round((STILL ? 0.55 : (0.72 + 0.8 * pe) * fk) * 25) / 25; if (f !== HR.f) { HR.f = f; hflame.style.setProperty('--f', f); }
+    if (r3 && !r3.dead) { r3.hero = op >= 0.02; if (r3.hero) { r3.mount(hrk); r3.draw({ head: ang, roll: 0.6 + 0.35 * Math.sin(th) + pe * 3, pitch: Math.asin(clamp(Math.cos(th) * TILT, -1, 1)) * 0.72 * (1 - 0.6 * pe), flame: STILL ? 0.55 : 0.72 + 0.8 * pe, t: STILL ? 0.3 : t * 0.9 }); } }
     /* behind the globe: its disc is cut out of the rocket, in the rocket's own frame */
     const gx = GLOBE.x * mw - q0.x, gy = GLOBE.y * mw - q0.y, gr = GLOBE.r * mw * (1 - fall); let clip = '';
     if (Math.hypot(gx, gy) < gr + mw * 0.09) { const a = -(ang + Math.PI / 2), c = Math.cos(a), n = Math.sin(a), cx = (gx * c - gy * n) / sx, cy = (gx * n + gy * c) / sy, rx = gr / sx, ry = gr / sy;
@@ -180,23 +186,23 @@ export function initSystem({ byId, onStep }) {
     /* the first screen's parts fall in toward the hole: a winding path, each whole (smaller as it goes, never stretched), each a moment after the last */
     const bh = S.bh;
     parts.forEach(p => {
-      const pe = clamp((bh - p.d) / (0.8 - p.d)); if (Math.abs(pe - p.last) < 0.0008) return; p.last = pe; const st = p.node.style;
+      const d = p.d * 0.5, pe = clamp((bh - d) / (0.36 - d * 0.5)); if (Math.abs(pe - p.last) < 0.0008) return; p.last = pe; const st = p.node.style;
       if (pe <= 0) { st.transform = ''; st.opacity = ''; return; }
       /* drawn in, not flung round: a short curve toward the hole, slow to leave and quick at the end, growing smaller all the
          way and turning only as far as its path does */
-      const pe2 = pe * pe, e = pe2 * (1.5 - 0.5 * pe), ang0 = Math.atan2(p.y0, p.x0), dist = Math.hypot(p.x0, p.y0), th = ang0 + p.spin * e * 0.26, rr = dist * Math.pow(1 - e, 1.25);
-      st.transform = `translate3d(${(Math.cos(th) * rr - p.x0).toFixed(1)}px,${(Math.sin(th) * rr - p.y0).toFixed(1)}px,0) rotate(${((th - ang0) * 0.85).toFixed(3)}rad) scale(${Math.pow(1 - e, 0.92).toFixed(4)})`;
-      st.opacity = clamp(1 - (pe - 0.52) * 2.7).toFixed(3);
+      const pe2 = pe * pe, e = pe2 * (1.5 - 0.5 * pe), ang0 = Math.atan2(p.y0, p.x0), dist = Math.hypot(p.x0, p.y0), th = ang0 + p.spin * e * 0.1, rr = dist * Math.pow(1 - e, 1.25);
+      st.transform = `translate3d(${(Math.cos(th) * rr - p.x0).toFixed(1)}px,${(Math.sin(th) * rr - p.y0).toFixed(1)}px,0) rotate(${((th - ang0) * 0.5).toFixed(3)}rad) scale(${Math.pow(1 - e, 0.92).toFixed(4)})`;
+      st.opacity = clamp(1 - (pe - 0.4) * 2.4).toFixed(3);
     });
     words.forEach(q => {
-      const pe = clamp((bh - q.d) / (0.84 - q.d)); if (Math.abs(pe - q.last) < 0.0008) return; q.last = pe;
+      const d = q.d * 0.6, pe = clamp((bh - d) / (0.4 - d)); if (Math.abs(pe - q.last) < 0.0008) return; q.last = pe;
       if (pe <= 0) { q.w.removeAttribute('transform'); q.w.style.opacity = ''; return; }
-      const pe2 = pe * pe, x0 = q.cx - HOLE[0], y0 = q.cy - HOLE[1], ang0 = Math.atan2(y0, x0), th = ang0 + q.spin * pe2 * 0.55, rr = Math.hypot(x0, y0) * (1 - pe2 * 0.96);
+      const pe2 = pe * pe, x0 = q.cx - HOLE[0], y0 = q.cy - HOLE[1], ang0 = Math.atan2(y0, x0), th = ang0 + q.spin * pe2 * 0.25, rr = Math.hypot(x0, y0) * (1 - pe2 * 0.96);
       q.w.setAttribute('transform', `translate(${(HOLE[0] + Math.cos(th) * rr).toFixed(1)} ${(HOLE[1] + Math.sin(th) * rr).toFixed(1)}) rotate(${((th - ang0) * 180 / Math.PI).toFixed(2)}) scale(${(1 - pe2).toFixed(4)}) translate(${(-q.cx).toFixed(1)} ${(-q.cy).toFixed(1)})`);
-      q.w.style.opacity = clamp(1 - (pe - 0.6) * 3).toFixed(3);
+      q.w.style.opacity = clamp(1 - (pe - 0.5) * 2.6).toFixed(3);
     });
-    if (bh < 0.9995) heroRocket(bh);
-    const tk = 1 - span(bh, 0.74, 0.95); if (type.__v !== tk) { type.__v = tk; type.style.opacity = tk >= 0.999 ? '' : tk.toFixed(3); }
+    if (bh < 0.9995) heroRocket(bh); else if (r3) r3.hero = false;
+    const tk = 1 - span(bh, 0.3, 0.42); if (type.__v !== tk) { type.__v = tk; type.style.opacity = tk >= 0.999 ? '' : tk.toFixed(3); }
     return S;
   }
 
@@ -211,5 +217,5 @@ export function initSystem({ byId, onStep }) {
 
   /* where a jump to the system lands: on the finished map, as the earlier portfolio's did */
   const land = () => { const B = byId.system, len = Math.max(0.5, (B.h - innerHeight) / innerHeight); return 1 - (DIVE_LEAD + HOLD * 0.55) / len; };
-  return { frame, after, land, measure: soil, state: S, pick };
+  return { frame, after, land, measure: soil, state: S, pick, use3d(r) { r3 = r; HR.tr = ''; } };
 }

@@ -67,7 +67,7 @@ void main(){
 /* the final grade, straight to the screen */
 const FINAL_FS = `varying vec2 vUv; uniform sampler2D src; uniform sampler2D bloom; uniform sampler2D dof; uniform float useDof; uniform float useBloom;
 uniform vec2 textureSize0; uniform float bloomK; uniform float exposure; uniform float time; uniform float grain; uniform float vignette; uniform float fringe; uniform float aspect; uniform float lift; uniform float warp;
-uniform vec2 lensC; uniform float lensR; uniform float lensK; uniform float lensE; uniform float lensA; uniform float lensH; uniform float lensT;
+uniform vec2 lensC; uniform float lensR; uniform float lensK; uniform float lensE; uniform float lensA; uniform float lensH; uniform float lensT; uniform float lensW;
 // the same filmic curve three.js uses (ACES fitted, with its input and output matrices), so the calibration matches
 vec3 rrt(vec3 v){ vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
 vec3 aces(vec3 c){
@@ -82,62 +82,57 @@ float pn(vec2 p, float P){ vec2 i = floor(p), r = fract(p), u = r * r * (3.0 - 2
 #define OCT 3
 #endif
 float pfbm(vec2 p, float P){ float s = 0.0, a = 0.5; for (int i = 0; i < OCT; i++) { s += a * pn(p, P); p = p * 2.0 + vec2(0.0, 7.31); P *= 2.0; a *= 0.5; } return s * 0.9375 / (1.0 - 2.0 * a); }   // OCT octaves (fewer on a phone), scaled to the range four would give
+/* light drawn out into lines along the way in. N lines round (N even), each at its own pace; along each, dashes with a
+   bright head (the end nearer the viewer) and a tail fading away behind it, some stretches empty. Returns the line and a
+   soft halo round it. fpx: how far from the middle this pixel is, in pixels, so a line is as wide wherever it is; where
+   the lines would crowd closer than a few pixels (deep in) they are left out */
+vec2 rays(float th, float lz, float fpx, float N, float T, float len, float seed){
+  float a = th * N * 0.15915494, id = mod(floor(a), N);
+  float r1 = hash(vec2(id, seed)), r2 = hash(vec2(seed + 2.0, id)), r3 = hash(vec2(id + 3.0, seed + 5.0));
+  float fa = fract(a) - 0.5 - (r2 - 0.5) * 0.5;
+  float u = lz * (1.0 + 1.4 * r1) + T * (0.6 + 0.9 * r3) + r2 * 31.0, cell = floor(u), seg = fract(u);
+  float L = clamp(len * (0.45 + 0.9 * r1), 0.02, 0.96);
+  float dash = step(0.42, hash(vec2(id * 1.37 + seed, cell))) * smoothstep(0.0, 0.025, seg) * pow(max(0.0, 1.0 - seg / L), 1.5);
+  float cellpx = 6.2832 / N * fpx, dist = abs(fa) * cellpx, wide = 0.7 + 0.5 * r3;
+  return vec2(1.0 - smoothstep(wide * 0.5, wide * 1.6, dist), exp(-dist * dist * 0.045)) * dash * (0.3 + 0.7 * r3) * smoothstep(2.0, 6.0, cellpx);
+}
 void main(){
   vec2 c = vUv - 0.5; vec2 cq = c * vec2(aspect, 1.0); float r2 = dot(cq, cq);
   vec2 uv = vUv + c * warp * r2 * 0.6;                                  // a little barrel warp in the rush of a jump
-  /* THE WARP IS A BLACK HOLE IN THE MARK'S RING, fed like a whirlpool. Worked out two ways at once:
-     - on the screen, round the ring's middle (ds, in the ring's long half axes): the hole is a sphere, so its shadow is a
-       true circle, dark deepening to black with no line drawn round it;
-     - in the ring's own plane (q, where the ring is the unit circle): the whirlpool, pink water spiralling in and pouring
-       away into the dark. The near half of it passes in front of the shadow; the far half goes behind it.
-     Nothing in the picture is bent: the worlds, the ring and the sky are drawn where they are, whole, and are swallowed at
-     the shadow's edge. (Bending the sky round the hole meant cutting the worlds and the ring out of the bend by their
-     depth, and every such cut left a broken edge, a speck or a ghost somewhere.) */
+  /* THE WARP IS THE WAY THROUGH THE MARK'S RING. Worked out in the ring's own plane (q, where the ring is the unit circle;
+     f: how far out from its middle), so it stands in the ring while the ring is on the screen and is the whole screen
+     once the view has gone through it (the ring grown past every edge):
+     - what is seen through the ring goes dark toward its middle, the far end of the way in, so whatever falls in is lost there;
+     - inside, a tunnel: light drawn out into lines that run from the far end out toward the viewer, longer the faster the
+       view is going in, a few bold and many fine, on walls of deep magenta haze, the whole of it rifled a little (the old
+       whirlpool's turn). All of it pink: no white, and no ring drawn anywhere;
+     - outside, as the view sets off, the stars themselves are drawn out away from the ring.
+     Nothing in the picture is bent. */
   float hole = 1.0, shade = 0.0; vec3 emis = vec3(0.0);
   if (lensK > 0.001) {
     vec2 d = (uv - lensC) * vec2(aspect, 1.0), ax = vec2(cos(lensA), sin(lensA)), ay = vec2(-ax.y, ax.x);
     float E = max(lensE, 0.05), Rr = max(lensR, 1e-4);
     vec2 q = vec2(dot(d, ax), dot(d, ay) / E) / Rr; float f = length(q) + 1e-5;
-    float ds = length(d) / Rr + 1e-5; vec2 dn = d / (ds * Rr);
-    vec2 pq = fwidth(q);                                                             // a pixel in the ring's plane: taken here, where every pixel runs it
-    float rh = 0.4 * E * lensH;                                                        // the shadow's radius
-    float dimIn = 1.0 - lensK * 0.45 * (1.0 - smoothstep(0.45, 1.0, f)), dimOut = 1.0 - lensK * 0.42 * smoothstep(1.15, 2.8, f);
-    hole = dimIn * dimOut;
-    /* the throat: dark deepening smoothly to black, with no edge drawn round it */
-    shade = lensH > 0.002 ? (1.0 - smoothstep(rh * 0.7, rh * 1.08, ds)) * min(1.0, lensK * 2.0) : 0.0;
-    /* the whirlpool: pink water going down a drain. One spiral, turned as a whole (a log spiral turned is a log spiral drawn
-       inward, so every line flows in toward the hole and nothing winds itself up into a smear): three broad arms, fine
-       streamlines along them, a slow grain carried with them. Deep magenta in the gaps, the brand pink on the arms, a paler
-       pink where they crowd in near the hole; never white. It thins out toward the ring and pours away into the dark */
-    float prof = smoothstep(rh * 0.96, rh * 1.32 + 0.03, ds) * smoothstep(0.0, 0.1, f) * (1.0 - smoothstep(0.6, 1.0, f));
-    if (prof > 0.001) {
-      const float K = 2.3;                                                             // how tightly the arms wind
-      float th = atan(q.y, q.x), lr = log(f);
-      float s = th + K * lr + lensT * 0.85;                                            // the spiral's own angle
-      float pxq = max(pq.x, pq.y) + 1e-6, grad = sqrt(1.0 + K * K) / f;                // how fast s changes per pixel here
-      float n = pfbm(vec2(s * 1.27324, lr * 2.4 + lensT * 0.3), 8.0);                  // the grain: wraps once round, drifts in
-      float arms = 0.5 + 0.5 * cos(3.0 * s + n * 2.4); arms = arms * arms * (3.0 - 2.0 * arms);
-      arms = mix(0.5, arms, smoothstep(2.0, 6.0, 6.2832 / (3.0 * grad * pxq)));
-      /* the streaks: each its own brightness along its length, some bright, some faint, some broken, as on moving water */
-      float streak = 0.25 + 1.25 * smoothstep(0.3, 0.8, pn(vec2(s * 4.7746, lr * 3.2 + lensT * 0.45), 30.0));
-      float lines = pow(0.5 + 0.5 * cos(30.0 * s + n * 9.0), 4.0) * 1.7 * streak;
-      lines = mix(0.47, lines, smoothstep(2.5, 6.0, 6.2832 / (30.0 * grad * pxq)));     // too fine to draw cleanly: their average instead
-      float heat = pow(clamp(1.0 - f, 0.0, 1.0), 2.2);
-      float lum = ((0.1 + 0.9 * arms) * (0.35 + 0.8 * lines) * (0.6 + 0.6 * n) + 0.07 + 0.08 * n) * prof * (0.16 + 1.7 * heat);   // and a faint haze between the arms
-      lum = lum / (1.0 + 0.55 * lum);                                                  // a soft ceiling: bright pink, never blown to white
-      vec3 tone = mix(vec3(0.18, 0.0, 0.085), vec3(1.0, 0.11, 0.48), smoothstep(0.06, 0.45, lum));
-      tone = mix(tone, vec3(1.0, 0.34, 0.66), smoothstep(0.55, 0.95, lum) * 0.75);
-      float beam = 1.0 + 0.3 * dot(dn, vec2(-0.8, 0.6));                              // the side turning toward us a little brighter
-      float far = smoothstep(-0.15, 0.15, q.y);                                        // the half behind the hole goes behind it
-      emis += tone * lum * beam * (1.0 - far * shade) * lensK * 1.15;
+    float inside = 1.0 - smoothstep(0.86, 1.0, f);
+    hole = (1.0 - lensK * lensH * inside * mix(0.95, 0.5, smoothstep(0.08, 0.95, f))) * (1.0 - lensK * 0.3 * smoothstep(1.15, 2.8, f));
+    float th = atan(q.y, q.x), lz = -log(f), pxs = max(1.0, textureSize0.y / 1000.0), fpx = f * Rr * textureSize0.y / pxs;   // round the way in; how deep (0 at the ring); how far out, in pixels
+    float T = lensT, tw = th + 0.42 * lz + T * 0.07, len = 0.22 + 0.68 * lensW;
+    if (inside > 0.001) {
+      vec2 A = rays(tw, lz, fpx, 46.0, T * 0.5, len, 1.7), B = rays(tw + 1.3, lz * 1.13, fpx, 128.0, T * 0.62, len * 0.8, 9.2);
+      float n = pfbm(vec2(tw * 2.54648, lz * 0.7 + T * 0.25), 16.0);               // the walls' haze: drawn out along the way in, like the lines
+      float wall = n * n * smoothstep(0.05, 0.5, f) * (1.0 - 0.62 * smoothstep(0.55, 1.0, f));
+      vec3 tun = vec3(1.0, 0.7, 0.85) * A.x * 2.1 + vec3(1.0, 0.16, 0.54) * A.y * 0.55 + vec3(1.0, 0.4, 0.7) * B.x + vec3(0.5, 0.02, 0.22) * wall * 0.72;
+      emis += tun * inside * smoothstep(0.015, 0.42, f) * lensK * lensH;
     }
+    if (lensW > 0.003 && inside < 0.999) { vec2 C = rays(th + 0.6, lz, fpx, 90.0, T * 0.4, len, 4.4);
+      emis += (vec3(0.95, 0.88, 1.0) * C.x * 1.1 + vec3(1.0, 0.3, 0.62) * C.y * 0.2) * (1.0 - inside) * smoothstep(1.02, 1.3, f) * lensW * lensK; }
   }
   vec2 fo = c * (fringe * (0.25 + r2 * 1.6));                          // lens fringing, stronger at the edges
   vec3 col = vec3(texture2D(src, uv - fo).r, texture2D(src, uv).g, texture2D(src, uv + fo).b);
   if (useDof > 0.5) { vec4 b = texture2D(dof, uv); float k = smoothstep(0.08, 0.6, b.a); col = mix(col, b.rgb, k); }
   if (useBloom > 0.5) col += texture2D(bloom, uv).rgb * bloomK;
   col *= exposure * hole * (1.0 - shade);
-  col += emis * exposure;                                              // the whirlpool's own light, in front of what it lenses
+  col += emis * exposure;                                              // the tunnel's own light, over what is behind it
   col = aces(col);
   col = mix(col * 12.92, 1.055 * pow(max(col, 1e-6), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, col));   // to the screen's sRGB here, so the grade and grain work in what the eye sees
   // split tone: faintly cool shadows, warm porcelain highlights; a little more colour in the mids; blacks deep but not crushed
@@ -170,10 +165,10 @@ export function createPost(renderer, { phone, bloom = true, dof = true, samples 
   const blurP = quadPass(BLUR_FS, { src: { value: null }, texel: { value: new THREE.Vector2() }, radius: { value: 9 } }, { TAPS: phone ? 18 : 34 });
   const fin = quadPass(FINAL_FS, { src: { value: scene.texture }, bloom: { value: null }, dof: { value: null }, useDof: { value: 0 }, useBloom: { value: bloom ? 1 : 0 }, bloomK: { value: 0.2 },
     exposure: { value: 1.0 }, time: { value: 0 }, grain: { value: 0.018 }, vignette: { value: 0.55 }, fringe: { value: 0.0016 }, aspect: { value: 1 }, lift: { value: 0.006 }, warp: { value: 0 },
-    lensC: { value: new THREE.Vector2(0.5, 0.5) }, lensR: { value: 0.1 }, lensK: { value: 0 }, lensE: { value: 1 }, lensA: { value: 0 }, lensH: { value: 0 }, lensT: { value: 0 },
-    textureSize0: { value: new THREE.Vector2(1, 1) } }, { OCT: phone ? 2 : 3 });   // the whirlpool's grain: two octaves on a phone
+    lensC: { value: new THREE.Vector2(0.5, 0.5) }, lensR: { value: 0.1 }, lensK: { value: 0 }, lensE: { value: 1 }, lensA: { value: 0 }, lensH: { value: 0 }, lensT: { value: 0 }, lensW: { value: 0 },
+    textureSize0: { value: new THREE.Vector2(1, 1) } }, { OCT: phone ? 2 : 3 });   // the tunnel walls' haze: two octaves on a phone
   let cocRT = null, blurRT = null; let dofOn = !!dof, stale = false;
-  const st = { focus: 100, aperture: 0, warp: 0, fringeBoost: 0, lens: { u: 0.5, v: 0.5, r: 0.1, k: 0, e: 1, a: 0, z: 0, h: 0, t: 0 } };   // lens: the ring's middle (0-1 across, 0-1 up), its long half axis (in screen heights), strength, short/long, lean, how far the hole has opened and the whirlpool's own clock; for one frame
+  const st = { focus: 100, aperture: 0, warp: 0, fringeBoost: 0, lens: { u: 0.5, v: 0.5, r: 0.1, k: 0, e: 1, a: 0, z: 0, h: 0, t: 0, w: 0 } };   // lens: the ring's middle (0-1 across, 0-1 up), its long half axis (in screen heights), strength, short/long, lean, how far the hole has opened and the whirlpool's own clock; for one frame
 
   function setSize(w, h) { // w, h: the drawing buffer in pixels
     scene.setSize(w, h);
@@ -203,7 +198,7 @@ export function createPost(renderer, { phone, bloom = true, dof = true, samples 
       fin.u.dof.value = blurRT.texture;
     }
     fin.u.useDof.value = useDof ? 1 : 0; fin.u.useBloom.value = bloom ? 1 : 0; fin.u.time.value = time; fin.u.warp.value = st.warp; fin.u.fringe.value = 0.0016 + st.fringeBoost;
-    fin.u.lensC.value.set(st.lens.u, st.lens.v); fin.u.lensR.value = st.lens.r; fin.u.lensK.value = st.lens.k; fin.u.lensE.value = st.lens.e === undefined ? 1 : st.lens.e; fin.u.lensA.value = st.lens.a || 0; fin.u.lensH.value = st.lens.h || 0; fin.u.lensT.value = st.lens.t || 0; fin.u.textureSize0.value.set(size.x, size.y); st.lens.k = 0;
+    fin.u.lensC.value.set(st.lens.u, st.lens.v); fin.u.lensR.value = st.lens.r; fin.u.lensK.value = st.lens.k; fin.u.lensE.value = st.lens.e === undefined ? 1 : st.lens.e; fin.u.lensA.value = st.lens.a || 0; fin.u.lensH.value = st.lens.h || 0; fin.u.lensT.value = st.lens.t || 0; fin.u.lensW.value = st.lens.w || 0; fin.u.textureSize0.value.set(size.x, size.y); st.lens.k = 0;
     draw(fin, null);
   }
   /* switch the glow or the focus blur on or off; the targets are remade on the next frame */

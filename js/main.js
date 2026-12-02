@@ -349,6 +349,12 @@ async function start() {
       const { createWorld } = await import('./world.js');
       world = createWorld({ canvas: $('#world'), onProgress: (k, text) => { ldPct.textContent = two(Math.round(k * 100)); if (text) ldText.textContent = text; } });
       window.freedom = { world, goTo, sections, courier };
+      /* the small rocket as a model, drawn live (rocket3d.js): it takes the flat drawing's place on the first screen, in the
+         courier and on the rail as soon as it is built; where it cannot be, the drawing stays */
+      import('./rocket3d.js').then(async m => { const r = m.createRocket3D(); if (!r) return; await r.ready; if (r.dead) return;
+        const idle = r.still({ flame: 0.6 }), burn = r.still({ flame: 1 }); idle.className = 'idle'; burn.className = 'burn'; rocket.append(idle, burn);
+        r.onLost = () => { html.classList.remove('rk3d'); idle.remove(); burn.remove(); };
+        html.classList.add('rk3d'); if (courier) courier.use3d(r); if (sys) sys.use3d(r); window.freedom.rocket3d = r; }).catch(e => console.error('rocket3d', e));
     } catch (e) { console.error('world', e); world = null; GL = false; html.classList.remove('gl'); html.classList.add('no-gl'); measure(); }
   }
   requestAnimationFrame(now => { last = now; frame(now); });

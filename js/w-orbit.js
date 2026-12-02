@@ -1,5 +1,5 @@
 /* Space: the group's mark alive in three dimensions (the pink globe on its orbit, with the three bodies of the logo),
-   which is pulled away to a point, blows as a nova and comes back as the whole Freedom system, laid out as the group's
+   whose orbit swallows the first screen and then opens as the way through to a nova, out of which comes the whole Freedom system, laid out as the group's
    hierarchy; then the dive at Freedom Global. The same sky stands behind the night sheets and behind the expansion
    map, which has a globe of its own (w-globe.js).
    The camera never cuts inside this module: every view is a pose (what it looks at, from where, how far, and where on
@@ -18,6 +18,7 @@ const ease = t => { t = clamp(t); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const FOV = 40, TANH = Math.tan(FOV * Math.PI / 360);
 const DEG = Math.PI / 180;
+const STILL = document.documentElement.classList.contains('still');   // less motion asked for: the tunnel's light moves with the scroll only, never by itself
 /* the dive at Freedom Global, in screens of scroll: it starts this long before the system scene ends and runs on into the next */
 const DIVE_LEAD = 0.675, DIVE_SPAN = 1.404;
 
@@ -37,9 +38,11 @@ const STROKE = [[0, 0.026, 1, '#ff3ecc'], [12, 0.0262, 1, '#fe3ecc'], [30, 0.029
 
 
 /* even: how far the stroke has closed into one whole ring of light (its gap filled, its width the same all the way round: evenR) */
-const RIG_VS = `attribute vec4 tint; attribute float rad; uniform float even; uniform float evenR; varying vec4 vC; varying vec3 vN;
+/* round: its short axis drawn out (1: the logo's ellipse; 1 / KY: a circle, the orbit turned to face the viewer) */
+const RIG_VS = `attribute vec4 tint; attribute float rad; uniform float even; uniform float evenR; uniform float round; varying vec4 vC; varying vec3 vN;
 void main(){ vC = vec4(mix(tint.rgb, vec3(1.0, 0.2, 0.56), even * 0.55), mix(tint.a, 1.0, even)); vN = normalize(mat3(modelMatrix) * normal);
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * (mix(rad, evenR, even) - rad), 1.0); }`;
+  vec3 c = position - normal * rad; c.y *= round;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(c + normal * mix(rad, evenR, even), 1.0); }`;
 const EVEN_R = 0.0105 / 0.5456;                                     // half the even ring's width, in the orbit's own units (the artwork's stroke runs from 0.004 to 0.017)
 const RIG_FS = `uniform float k; uniform float charge; uniform vec3 light; varying vec4 vC; varying vec3 vN;
 void main(){ float a = vC.a * k; if (a < 0.004) discard; float sh = 0.9 + 0.2 * max(dot(normalize(vN), light), 0.0);      // the artwork's colours, with just enough shading to be a thing and not a line
@@ -76,7 +79,7 @@ export function createOrbit({ renderer, small, dpr, spec }) {
     } }
   for (let i = 0; i < SEG; i++) for (let j = 0; j < RAD; j++) { const a = i * RAD + j, b = i * RAD + (j + 1) % RAD, c = a + RAD, d = b + RAD; idx.push(a, c, b, b, c, d); }
   const ringGeo = new THREE.BufferGeometry(); ringGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ringGeo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); ringGeo.setAttribute('tint', new THREE.Float32BufferAttribute(col, 4)); ringGeo.setAttribute('rad', new THREE.Float32BufferAttribute(rads, 1)); ringGeo.setIndex(idx);
-  const ringMat = new THREE.ShaderMaterial({ uniforms: { k: { value: 1 }, charge: { value: 0 }, light: { value: sunDir }, even: { value: 0 }, evenR: { value: EVEN_R } }, vertexShader: RIG_VS, fragmentShader: RIG_FS, transparent: true });
+  const ringMat = new THREE.ShaderMaterial({ uniforms: { k: { value: 1 }, charge: { value: 0 }, light: { value: sunDir }, even: { value: 0 }, evenR: { value: EVEN_R }, round: { value: 1 } }, vertexShader: RIG_VS, fragmentShader: RIG_FS, transparent: true });
   const ring = new THREE.Mesh(ringGeo, ringMat); ring.frustumCulled = false; rig.add(ring); const RING_N = idx.length;
   /* inside the orbit, as the opening is pulled away: a dark well with a hot rim, the mark turning into the hole it falls down */
   const wellMat = new THREE.ShaderMaterial({ uniforms: { k: { value: 0 } }, vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -114,12 +117,16 @@ export function createOrbit({ renderer, small, dpr, spec }) {
     const A = s.top, B = s.system, Y = s.sys, focal = H / (2 * TANH);     // A, B: progress through the two orbit sections, running on past either end; Y: the opening and the system as the page drives them (sysmap.js)
     const dive = mode === 'orbit' ? ease((B.x - (B.len - DIVE_LEAD)) / DIVE_SPAN) : 0;
     const S = solve(Y), bh = mode === 'orbit' ? Y.bh : 0, nv = Y.nova;
-    /* THE RING IS THE WARP. The first screen does not move: the mark's own orbit charges with light, the inside of it
-       becomes a dark well that drags the light round and down, and everything falls INTO it on winding paths: the globe,
-       the three bodies, the letters, the headline and the figures (the page's parts, sysmap.js). The ring goes last: it
-       turns, tightens and implodes to a point, and the nova blows at that point. Then the newborn planet comes up out of it. */
-    const fallG = clamp((bh - 0.04) / 0.8), fall = fallG * fallG, tiny = Math.max(0.01, 1 - fall * 0.99), back = span(nv, 0.5, 0.94), grown = span(nv, 0.6, 0.95);
-    const rc = clamp(((mode === 'orbit' ? Y.p0 : 0) - 0.72) / 0.255), ringS = Math.max(0.005, 1 - rc * rc * (3 - 2 * rc) * 0.995), ringTurn = (16 * bh + 58 * rc * rc) * DEG;   // the ring holds till late, then goes in a rush: to a point as the opening ends (p0: the opening's scroll itself, not eased, so it arrives exactly then)
+    /* THE RING IS THE WARP, and the way through. In two beats. First the mark's own orbit charges with light and the first
+       screen falls INTO it: the globe, the three bodies, the letters, the headline and the figures (the page's parts,
+       sysmap.js). Then the ring turns to face the viewer (the logo's ellipse is that circle seen at a tilt), comes to the
+       middle of the screen and the view goes THROUGH it: it grows past every edge, and inside it is a tunnel of light
+       drawn out into lines (post.js), with the nova's star at its far end. The nova blows there, and the system is
+       what the view comes out into. */
+    const fallG = clamp((bh - 0.03) / 0.4), fall = fallG * fallG, tiny = Math.max(0.01, 1 - fall * 0.99), back = span(nv, 0.5, 0.94), grown = span(nv, 0.6, 0.95);
+    const p0 = mode === 'orbit' ? Y.p0 : 0, roundK = span(p0, 0.25, 0.6), slide = span(p0, 0.42, 0.8), go = clamp((p0 - 0.55) / 0.45);   // p0: the opening's scroll itself, not eased, so the ring is through as it ends
+    /* how far the ring has to grow to pass every edge: its radius on the screen against the screen's far corner */
+    const GROW = Math.max(2, 1.3 * Math.hypot(W, H) * 0.5 / Math.max(40, MK.a * Y.markW)), ringS = Math.exp(Math.log(GROW) * Math.pow(go, 1.7)), ringTurn = 16 * bh * DEG;
     const assembly = lerp(tiny, 1, grown);                                // the size the globe is drawn at
     const kpx0 = R / Math.max(1, Y.slot.r);                               // world units to a pixel of the first screen
     /* the middle of the ring, in the world: the camera looks at it while the opening runs (so it stands still on the screen
@@ -134,7 +141,8 @@ export function createOrbit({ renderer, small, dpr, spec }) {
       want.target.set(0, 0, 0);
       want.dir.copy(dirHero).lerp(dirDock, span(nv, 0.25, 0.9)).lerp(dirSys, k3).normalize();
       want.dist = Math.exp(lerp(Math.log(heroDist), Math.log(S.dist), back));
-      want.ox = lerp(lerp(Y.hole.x, Y.dock.x, k2), E.x, k3) - W / 2; want.oy = lerp(lerp(Y.hole.y, Y.dock.y, k2), E.y, k3) - H / 2;
+      const gx = lerp(Y.hole.x, W / 2, slide), gy = lerp(Y.hole.y, H / 2, slide);      // the ring comes to the middle of the screen before the view goes through it
+      want.ox = lerp(lerp(gx, Y.dock.x, k2), E.x, k3) - W / 2; want.oy = lerp(lerp(gy, Y.dock.y, k2), E.y, k3) - H / 2;
       if (dive > 0) { const g = worlds.global; tmp.copy(sunDir).multiplyScalar(0.7).add(tmp2.set(0.15, 0.1, 0.6)).normalize();
         want.target.lerp(g.group.position, smooth(dive * 2.4)); want.dir.lerp(tmp, dive).normalize();      /* the camera finds Global first, then closes on it */ want.dist = Math.exp(lerp(Math.log(want.dist), Math.log(g.R * g.size * 1.55), dive)); want.ox *= 1 - dive; want.oy *= 1 - dive; }
     }
@@ -172,30 +180,31 @@ export function createOrbit({ renderer, small, dpr, spec }) {
       w.sat += (sat - w.sat) * kL; w.gain += (gain - w.gain) * kL; w.look.sat.value = w.sat; w.look.gain.value = w.gain; w.update(dt, time); });
     ent.group.rotation.set(0, 0, entTilt);
 
-    /* the mark's orbit, standing where the logo draws it on the first screen: it charges, turns, and implodes last */
-    const rigK = mode === 'orbit' ? 1 - span(bh, 0.985, 1) : 0;
-    rig.visible = rigK > 0.002 && intro > 0;
+    /* the mark's orbit, standing where the logo draws it on the first screen: it charges, turns to face the viewer, and grows past the screen's edges as the view goes through it */
+    const rigK = mode === 'orbit' ? 1 - span(nv, 0, 0.08) : 0, tunnel = mode === 'orbit' && bh > 0.004 && nv < 0.5;   // the ring is past the edges as the nova begins; the tunnel it opened runs on into the nova
+    rig.visible = (rigK > 0.002 || tunnel) && intro > 0; ring.visible = rigK > 0.002;
     if (rig.visible) {
       rig.quaternion.copy(heroQ).multiply(leanQ).multiply(turnQ.setFromAxisAngle(zAxis, ringTurn));
       rig.position.copy(shift); rig.scale.setScalar(MK.a * Y.markW * kpx0 * ringS);
-      ringMat.uniforms.k.value = rigK; ringMat.uniforms.charge.value = Math.min(1.6, bh * bh + rc * 0.7);
-      ringMat.uniforms.even.value = span(bh, 0.04, 0.36); ringMat.uniforms.evenR.value = EVEN_R / Math.sqrt(Math.max(0.03, ringS));        /* as it tightens its line holds its weight, so it is a bright ring to the last and never a hair */ wellMat.uniforms.k.value = 0; well.visible = false;                 // the hole is drawn by the lens now (post.js) ring.geometry.setDrawRange(0, Math.floor(RING_N * clamp(intro) / 3) * 3);
+      ringMat.uniforms.k.value = rigK; ringMat.uniforms.charge.value = Math.min(1.6, bh * bh * 4 + go * 0.7); ringMat.uniforms.round.value = lerp(1, 1 / KY, roundK);
+      ringMat.uniforms.even.value = span(bh, 0.03, 0.3); ringMat.uniforms.evenR.value = EVEN_R / Math.sqrt(Math.max(0.03, ringS));        /* as it tightens its line holds its weight, so it is a bright ring to the last and never a hair */ wellMat.uniforms.k.value = 0; well.visible = false;                 // the hole is drawn by the lens now (post.js) ring.geometry.setDrawRange(0, Math.floor(RING_N * clamp(intro) / 3) * 3);
       /* the three bodies leave the ring one after another and wind in to the middle, faster as they go */
-      bodies.forEach((b, i) => { const u = b.userData, pb = clamp((bh - 0.06 - i * 0.07) / 0.62), f2 = pb * pb, th = (u.at + Math.sin(time * (0.21 + i * 0.07) + i * 2.1) * 1.3 - bh * (60 + i * 30) - f2 * 220) * DEG, rr = 1 - f2;
+      bodies.forEach((b, i) => { const u = b.userData, pb = clamp((bh - 0.04 - i * 0.04) / 0.33), f2 = pb * pb, th = (u.at + Math.sin(time * (0.21 + i * 0.07) + i * 2.1) * 1.3 - bh * (60 + i * 30) - f2 * 220) * DEG, rr = 1 - f2;
         b.position.set(Math.cos(th) * rr, -Math.sin(th) * KY * rr, 0); const kk = clamp(introBodies * 3 - i) * rigK * (1 - f2); b.scale.setScalar(u.k * Math.max(0.0001, ease(kk)) / Math.max(0.05, ringS)); b.visible = kk > 0.002; b.w.update(dt, time); });
       rig.updateMatrixWorld();
     }
-    /* the warp is the ring: inside it a whirlpool pours round and down into a dark mouth; nothing is bent (the sky outside
-       only dims). Its place, size, shape and lean are read off the ring as drawn, so the warp tightens and goes with the
-       ring when it implodes */
+    /* the warp is the ring: inside it the way in, a tunnel of light drawn out into lines (post.js); nothing is bent. Its
+       place, size, shape and lean are read off the ring as drawn, so the tunnel stands in the ring, and is the whole
+       screen once the ring has grown past its edges */
     out.lens.k = 0;
-    if (rig.visible && mode === 'orbit' && bh > 0.004) {
-      const o = out.hole; project(rig.position, o); project(tmp2.set(1, 0, 0).applyMatrix4(rig.matrixWorld), qa); project(tmp2.set(0, KY, 0).applyMatrix4(rig.matrixWorld), qb);
+    if (rig.visible && tunnel) {
+      const o = out.hole; project(rig.position, o); project(tmp2.set(1, 0, 0).applyMatrix4(rig.matrixWorld), qa); project(tmp2.set(0, lerp(KY, 1, roundK), 0).applyMatrix4(rig.matrixWorld), qb);
       const ra = Math.hypot(qa.x - o.x, qa.y - o.y), rb = Math.hypot(qb.x - o.x, qb.y - o.y); o.r = ra;
       out.lens.u = o.x / W; out.lens.v = 1 - o.y / H; out.lens.r = Math.max(2, ra) / H; out.lens.e = clamp(rb / Math.max(1, ra), 0.05, 1); out.lens.a = Math.atan2(-(qa.y - o.y), qa.x - o.x);
-      out.lens.k = smooth(span(bh, 0.06, 0.46)) * (1 - span(bh, 0.975, 1));
-      out.lens.h = smooth(span(bh, 0.08, 0.5));                           /* the black hole opens in the middle as the ring charges */
-      swirlT += dt * (0.6 + 2.6 * bh * bh); out.lens.t = swirlT;          /* the whirlpool turns faster the further it has fed */
+      out.lens.k = smooth(span(bh, 0.05, 0.3)) * (1 - span(nv, 0.05, 0.4));
+      out.lens.h = span(bh, 0.06, 0.4);                                    /* the way in opens in the middle as the ring charges */
+      out.lens.w = span(p0, 0.5, 0.95) * (1 - 0.75 * span(nv, 0.02, 0.36)); /* how fast the view is going in: the light is drawn out into lines, and they shorten again as it arrives */
+      if (!STILL) swirlT += dt * (0.6 + 2.6 * bh * bh); out.lens.t = swirlT;          /* the light runs out of it faster the further the opening has gone */
     }
     out.heroOk = false;                                                   // the first screen's own sheet no longer moves: its parts fall in one by one (sysmap.js)
 
@@ -218,7 +227,7 @@ export function createOrbit({ renderer, small, dpr, spec }) {
     sys.streak.set(clamp((bh - 0.1) / 0.4), W, H, pr, Y.hole.x, Y.hole.y);      /* a meteor crosses the sky and goes into the ring */
     const nova = sys.nova; nova.visible = showSys && nv > 0.001 && nv < 0.999;
     if (!nova.visible && novaPrimed < 3 && showSys && intro >= 1 && bh < 0.01) { novaPrimed++; nova.visible = true; nova.material.uniforms.p.value = 0; }   /* drawn dark a few times at the start, for the same reason as the worlds */
-    else if (nova.visible) { const u = nova.material.uniforms; u.p.value = nv; u.c0.value.set(Y.hole.x * pr, (H - Y.hole.y) * pr); u.c1.value.set(e0.x * pr, (H - e0.y) * pr); }
+    else if (nova.visible) { const u = nova.material.uniforms; u.p.value = nv; u.c0.value.set((W / 2 + cur.ox) * pr, (H / 2 - cur.oy) * pr);      /* at the far end of the way in: where the view is looking */ u.c1.value.set(e0.x * pr, (H - e0.y) * pr); }
 
     out.dive = dive; out.focus = cur.dist;
   }

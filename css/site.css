@@ -190,6 +190,13 @@ body.launching #rail.laid{transform:translateX(160%)}
 #rail.laid li a{height:100%}
 #rail .rk{position:absolute;right:-16.5px;top:0;width:44px;height:48px;margin-top:-24px;display:grid;place-items:center;color:var(--pink);cursor:grab;pointer-events:auto;touch-action:none;will-change:transform;-webkit-tap-highlight-color:transparent}
 #rail .rk svg{width:9.6px;height:46px;overflow:visible;transition:transform .25s var(--ease),rotate .45s var(--ease)}
+#rail .rk canvas{grid-area:1/1;width:9.6px;height:46px;transition:transform .25s var(--ease),rotate .45s var(--ease)}   /* the same rocket as a model (rocket3d.js): a still of it, and one burning for while it is pulled */
+#rail .rk canvas.burn,#rail .rk.held canvas.idle{visibility:hidden}
+#rail .rk.held canvas.burn{visibility:visible}
+#rail .rk.down canvas{rotate:180deg}
+#rail .rk:hover canvas,#rail .rk.keys canvas,#rail .rk.held canvas{transform:scale(1.16)}
+html.rk3d #rail .rk svg,html.rk3d .hero-rk svg,html.rk3d #courier .cr svg{display:none}
+canvas.rk3{position:absolute;left:-30px;top:-64px;width:60px;height:216px;max-width:none;pointer-events:none}   /* the model's canvas, laid where the flat drawing was: two px to a unit, the rocket's middle on the origin */
 #rail .rk.down svg{rotate:180deg}                               /* nose down while the page goes down, its flame above it */   /* the site's one rocket (courier.js), standing nose up: 33 px of body and its flame */
 #rail .rk .rk-x{opacity:1;transform:scaleY(.6);transition:transform .25s var(--ease)}
 #rail .rk.held .rk-x{transform:scaleY(1)}                      /* it burns while it is pulled */
